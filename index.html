@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>エンジンシミュレーター</title>
-<meta name="claude:search" content="4ストロークエンジンのシミュレーター。始動してアクセルを踏むと回転数、3Dのピストンとクランクの動き、排気音が変化する。単気筒、直4、直6、V8、ロータリー、直4ディーゼル、V12、過給V8を選べる。">
+<meta name="claude:search" content="4ストロークエンジンのシミュレーター。始動してアクセルを踏むと回転数、3Dのピストンとクランクの動き、排気音が変化する。単気筒、直4、直6、V8、ロータリー、直4ディーゼル、V12、過給V8、F-15のジェットエンジンを選べる。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#dfe4e6;--panel:#f4f6f6;--ink:#1c2a33;--sub:#5b6b75;--metal:#9aa8b0;--red:#c8321e;--go:#f0a500;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -58,7 +58,8 @@ const E=[
 {n:'V8過給',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,sc:true,t:750,i:.34},
 {n:'V12',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,t:600,i:.3,lim:8000},
 {n:'ロータリー',o:[0,180],rot:true,tb:true,t:220,i:.12},
-{n:'ディーゼル',o:[0,540,180,360],d:true,t:400,i:.3,lim:4800}];
+{n:'ディーゼル',o:[0,540,180,360],d:true,t:400,i:.3,lim:4800},
+{n:'F-15',o:[],jet:true,t:0,i:1}];
 let e=E[1],on=false,rpm=0,view=0,held=false,crank=0,cut=false,last=performance.now();
 let ac,o1,o2,o3,g3,filt,gain;
 function audio(){
@@ -71,9 +72,12 @@ function audio(){
  o1.connect(sh);o2.connect(g2).connect(sh);sh.connect(filt).connect(gain).connect(ac.destination);
  o3=ac.createOscillator();g3=ac.createGain();g3.gain.value=0;o3.connect(g3).connect(ac.destination);
  o1.start();o2.start();o3.start();
+ const nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ const ns=ac.createBufferSource();ns.buffer=nb;ns.loop=true;jf=ac.createBiquadFilter();jg=ac.createGain();jg.gain.value=0;
+ ns.connect(jf).connect(jg).connect(ac.destination);ns.start();
 }
 E.forEach(x=>{const b=document.createElement('button');b.textContent=x.n;b.setAttribute('aria-pressed',x===e);
- b.onclick=()=>{if(e!==x){setOn(false);rpm=0;throttle=0;torque=0;cut=false;boost=0;$('th').value=0}e=x;[...$('types').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('types').append(b)});
+ b.onclick=()=>{if(e!==x){setOn(false);rpm=0;throttle=0;torque=0;cut=false;boost=0;ab=false;thrust=0;$('th').value=0}e=x;[...$('types').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('types').append(b)});
 function setOn(v){on=v;crank=v?.7:0;$('ign').setAttribute('aria-pressed',v);$('ign').textContent=v?'エンジン停止':'エンジン始動'}
 $('ign').onclick=()=>{audio();setOn(!on)};
 const gas=$('gas');
@@ -84,7 +88,7 @@ addEventListener('keydown',ev=>{if(ev.code==='Space'){ev.preventDefault();audio(
 addEventListener('keyup',ev=>{if(ev.code==='Space'){ev.preventDefault();held=false}});
 addEventListener('blur',()=>held=false);
 const curve=r=>Math.max(.35,1-((r-(e.d?2200:4500))/(e.d?3200:6000))**2);
-let throttle=0,torque=0,boost=0,lastWant=0,spin=0;
+let throttle=0,torque=0,boost=0,lastWant=0,spin=0,ab=false,thrust=0,jf,jg;
 function blow(){
  if(!ac)return;
  const b=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=b.getChannelData(0);
@@ -96,6 +100,10 @@ function blow(){
 function step(dt){
  const want=held?1:$('th').value/100;
  throttle+=(want-throttle)*Math.min(1,dt*10);
+ if(e.jet){
+  cut=false;rpm+=((on?2250+throttle*6750:0)-rpm)*Math.min(1,dt*(rpm<2000?.35:.8));
+  ab=on&&throttle>.9&&rpm>7500;thrust=on?(rpm/9000)**3*8100+(ab?5100:0):0;return;
+ }
  const lim=e.lim||7500;if(rpm>lim)cut=true;else if(rpm<lim-300)cut=false;
  const idle=on?Math.max(0,Math.min(.3,.11+((e.d?750:850)-rpm)/1500)):0;
  torque=on&&!cut&&rpm>200?e.t*curve(rpm)*Math.max(throttle,idle):0;
@@ -115,16 +123,16 @@ function drawTach(){
  const c=$('tach').getContext('2d'),a=r=>Math.PI*(.8+1.4*r/9000),cx=320,cy=175;
  c.clearRect(0,0,640,300);c.lineWidth=14;
  const arc=(f,t,s)=>{c.strokeStyle=s;c.beginPath();c.arc(cx,cy,140,a(f),a(t));c.stroke()};
- const red=e.d?4500:7000;arc(0,red,col('--metal'));arc(red,9000,col('--red'));
+ const red=e.jet?8600:e.d?4500:7000;arc(0,red,col('--metal'));arc(red,9000,col('--red'));
  c.fillStyle=col('--ink');c.textAlign='center';c.textBaseline='middle';c.font='700 24px system-ui';
- for(let i=0;i<=9;i++)c.fillText(i,cx+112*Math.cos(a(i*1000)),cy+112*Math.sin(a(i*1000)));
+ for(let i=0;!e.jet&&i<=9;i++)c.fillText(i,cx+112*Math.cos(a(i*1000)),cy+112*Math.sin(a(i*1000)));
  c.strokeStyle=col('--red');c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(cx,cy);
  c.lineTo(cx+125*Math.cos(a(rpm)),cy+125*Math.sin(a(rpm)));c.stroke();c.lineCap='butt';
- c.font='800 44px system-ui';c.fillText(Math.round(rpm/10)*10,cx,238);
- c.font='20px system-ui';c.fillStyle=col('--sub');c.fillText('rpm (目盛は×1000)',cx,275);
- c.textAlign='left';c.fillText('トルク',10,235);c.textAlign='right';c.fillText('出力',630,235);
+ c.font='800 44px system-ui';c.fillText(e.jet?Math.round(rpm/90)+' %':Math.round(rpm/10)*10,cx,238);
+ c.font='20px system-ui';c.fillStyle=col('--sub');c.fillText(e.jet?'タービン回転数':'rpm (目盛は×1000)',cx,275);
+ c.textAlign='left';c.fillText(e.jet?'状態':'トルク',10,235);c.textAlign='right';c.fillText(e.jet?'推力':'出力',630,235);
  c.fillStyle=col('--ink');c.font='700 26px system-ui';
- c.fillText(Math.round(torque*rpm/7023)+' PS',630,270);c.textAlign='left';c.fillText(Math.round(torque)+' Nm',10,270);
+ c.fillText(e.jet?(thrust/1000).toFixed(1)+' t':Math.round(torque*rpm/7023)+' PS',630,270);c.textAlign='left';c.fillText(e.jet?(ab?'AB点火':'通常'):Math.round(torque)+' Nm',10,270);
  if(e.tb){c.fillStyle=col('--sub');c.textAlign='center';c.font='700 22px system-ui';c.fillText('ブースト '+(boost*.8).toFixed(2),cx,100)}
  if(cut){c.fillStyle=col('--red');c.textAlign='center';c.fillText('レブリミット',cx,130)}
 }
@@ -146,7 +154,8 @@ function cyl(r,h,m,g,open){const x=new THREE.Mesh(new THREE.CylinderGeometry(r,r
 function build(){
  if(model){scene.remove(model);model.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
  model=new THREE.Group();scene.add(model);built=e;parts=[];
- yaw=e.rot?1:.6;pitch=e.rot?.2:.35;
+ yaw=e.jet?.35:e.rot?1:.6;pitch=e.rot?.2:.35;
+ if(e.jet){buildJet();return}
  if(e.rot){buildRotary();return}
  const n=e.o.length,v=!!e.v,cols=v?n/2:n;
  e.o.forEach((off,i)=>{
@@ -225,10 +234,34 @@ function drawRotary(){
  });
  return text;
 }
+function buildJet(){
+ const along=(r1,r2,h,m,x,open)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,32,1,!!open),m);o.rotation.z=-Math.PI/2;o.position.set(x,.7,0);model.add(o);return o};
+ const skin=mat(0xaaccdd,.18);skin.side=THREE.DoubleSide;
+ along(.9,.95,4,skin,-.4,true);
+ along(.6,.85,.9,mat(0x66757f,.6),2.05,true);
+ along(.08,.08,4.2,mat(0x56636c),-.3);
+ along(.02,.25,.5,mat(0xc9d2d8),-2.55);
+ const rot=[];
+ [[-2.2,.86,0xc9d2d8],[-1.9,.82,0xc9d2d8],[-1.45,.68,0x8d9aa3],[-1.15,.62,0x8d9aa3],[-.85,.56,0x8d9aa3],[-.55,.5,0x8d9aa3],[.55,.55,0xd08a3c],[.9,.65,0xd08a3c]].forEach(([x,r,c])=>{
+  const g=new THREE.Group();g.position.set(x,.7,0);model.add(g);rot.push(g);const m=mat(c);
+  for(let j=0;j<12;j++){const h=new THREE.Group();h.rotation.x=j*Math.PI/6;g.add(h);const b=new THREE.Mesh(new THREE.BoxGeometry(.06,r,.16),m);b.position.y=r/2;b.rotation.y=.5;h.add(b)}
+ });
+ const burn=new THREE.Mesh(new THREE.TorusGeometry(.42,.16,12,32),mat(0xf05a28,.5));burn.rotation.y=Math.PI/2;burn.position.set(0,.7,0);model.add(burn);
+ const flame=(r,c,o)=>along(.01,r,1,mat(c,o),2.5);
+ model.jet={rot,burn,fire:[flame(.55,0xf05a28,.5),flame(.3,0x6fb8ff,.85)]};
+}
+function drawJet(){
+ if(R&&model.jet){
+  const j=model.jet;j.rot.forEach(g=>g.rotation.x=view*Math.PI/180/12);
+  j.burn.material.opacity=on&&rpm>1500?.9:.2;
+  j.fire.forEach((f,i)=>{const len=(ab?(i?1.5:2.4):throttle*(i?.3:.5))*(.92+Math.random()*.16);f.visible=on&&len>.05;f.scale.y=len||.01;f.position.x=2.5+len/2});
+ }
+ return '<span>ファン → 圧縮機 → 燃焼室 → タービン → ノズル</span>';
+}
 function drawEng(){
  let text='';
  if(R&&built!==e)build();
- if(e.rot)text=drawRotary();else e.o.forEach((off,i)=>{
+ if(e.jet)text=drawJet();else if(e.rot)text=drawRotary();else e.o.forEach((off,i)=>{
   const p=(view-off+720)%720,st=p/180|0,f=p*Math.PI/180;
   text+=`<span style="color:#${tint[st].toString(16).padStart(6,'0')}">${i+1} ${names[st]}</span>`;
   if(!R)return;
@@ -246,7 +279,7 @@ function drawEng(){
   if(model.blower)model.blower.forEach((b,i)=>b.rotation.x=(i===1?-2:2)*view*Math.PI/180+(i===1?Math.PI/2:0));
   $('stat').innerHTML=text;
   const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
-  const D=4.2+(e.rot?2.2:e.v?e.o.length/2:e.o.length)*.85;
+  const D=4.2+(e.jet?3.5:e.rot?2.2:e.v?e.o.length/2:e.o.length)*.85;
   cam.position.set(D*Math.sin(yaw)*Math.cos(pitch),.7+D*Math.sin(pitch),D*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,.7,0);
   R.render(scene,cam);
  }
@@ -277,6 +310,12 @@ function loop(t){
  if(ac){
   o3.frequency.setTargetAtTime((e.tb?600+boost*2500:200+rpm*.35)*k,ac.currentTime,.03);
   g3.gain.setTargetAtTime(rpm>60?(e.sc?.008+throttle*.035:e.tb?boost*.03:0):0,ac.currentTime,.05);
+ }
+ if(ac){
+  const now=ac.currentTime,s=$('slow').value/100,live=e.jet&&rpm>100;
+  jf.frequency.setTargetAtTime((300+rpm*.2+(ab?900:0))*s,now,.1);
+  jg.gain.setTargetAtTime(live?.03+(rpm/9000)*.12+(ab?.25:0):0,now,.1);
+  if(e.jet){gain.gain.setTargetAtTime(0,now,.02);o3.frequency.setTargetAtTime((300+rpm*.3)*s,now,.1);g3.gain.setTargetAtTime(live?.025:0,now,.1)}
  }
  drawTach();drawEng();requestAnimationFrame(loop);
 }
