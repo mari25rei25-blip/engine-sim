@@ -76,7 +76,11 @@ const E=[
 {n:'AE86',o:[0,540,180,360],t:156,i:.12,lim:8500},
 {n:'EK9',o:[0,540,180,360],t:172,i:.1,lim:9000,peak:6500},
 {n:'FL5',o:[0,540,180,360],tb:true,rb:true,one:true,t:268,i:.17,lim:7800,peak:4000},
-{n:'パンター',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,hand:true,t:1700,i:2.8,lim:3500,peak:2200,idle:700,dial:4000}];
+{n:'パンター',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,hand:true,t:1700,i:2.8,lim:3500,peak:2200,idle:700,dial:4000},
+{n:'ハコスカ',o:[0,480,240,600,120,360],t:170,i:.15,lim:8000,peak:5600},
+{n:'ケンメリ',o:[0,480,240,600,120,360],t:163,i:.2,lim:7500,peak:4400},
+{n:'ジャパン',o:[0,480,240,600,120,360],tb:true,rb:true,one:true,t:128,i:.22,lim:7200,peak:3600},
+{n:'787B',o:[0,180,90,270],rot:true,r26:true,t:614,i:.18,lim:10000,peak:7000,dial:11000}];
 [['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true]]
 .forEach(([n,eng,dry,wet,sz,vec])=>E.push({n,eng,dry,wet,sz,vec,o:[],jet:true,ru:/^Su/.test(n),t:0,i:1}));
 let e=E[1],on=false,rpm=0,view=0,held=false,crank=0,cut=false,last=performance.now();
@@ -293,7 +297,7 @@ const troch=(a,k=1)=>new THREE.Vector2(k*(EC*Math.cos(3*a)+RR*Math.cos(a)),k*(EC
 const loopPts=k=>Array.from({length:120},(_,i)=>troch(i*Math.PI/60,k));
 function buildRotary(){
  e.o.forEach((off,i)=>{
-  const g=new THREE.Group();g.rotation.y=Math.PI/2;g.position.set(i?-.9:.9,.7,0);model.add(g);
+  const g=new THREE.Group();g.rotation.y=Math.PI/2;g.position.set(e.o.length>2?(i-1.5)*1.05:i?-.9:.9,.7,0);model.add(g);
   const wall=new THREE.Shape(loopPts(1.12));wall.holes.push(new THREE.Path(loopPts(1.01)));
   const h=new THREE.Mesh(new THREE.ExtrudeGeometry(wall,{depth:.5,bevelEnabled:false}),mat(0xaaccdd,.35));h.position.z=-.25;g.add(h);
   const sh=new THREE.Shape(),a=k=>k*Math.PI*2/3;sh.moveTo(RR,0);
@@ -305,7 +309,8 @@ function buildRotary(){
   const plug=cyl(.07,.3,mat(0xc8321e),g);plug.position.set(0,-1.07,0);
   parts.push({off,rotor,lobe,gas});
  });
- const shaft=cyl(.09,2.8,mat(0x56636c),model);shaft.rotation.z=Math.PI/2;shaft.position.y=.7;
+ const shaft=cyl(.09,e.o.length>2?4.4:2.8,mat(0x56636c),model);shaft.rotation.z=Math.PI/2;shaft.position.y=.7;
+ if(!e.tb)return;
  model.turbo=[-.28,.28].map((x,i)=>{
   const g=new THREE.Group();g.position.set(x,.2,1.95);g.rotation.y=Math.PI/2;model.add(g);
   g.add(new THREE.Mesh(new THREE.TorusGeometry(.34,.13,12,32),mat(i?0xc9d2d8:0xc8321e,.55)));
@@ -430,7 +435,7 @@ function drawEng(){
   if(model.blower)model.blower.forEach((b,i)=>b.rotation.x=(i===1?-2:2)*view*Math.PI/180+(i===1?Math.PI/2:0));
   $('stat').innerHTML=text;
   const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
-  const D=4.2+(e.jet?3.5:e.rot?2.2:e.v?e.o.length/2:e.o.length)*.85;
+  const D=4.2+(e.jet?3.5:e.rot?(e.o.length>2?4:2.2):e.v?e.o.length/2:e.o.length)*.85;
   cam.position.set(D*Math.sin(yaw)*Math.cos(pitch),.7+D*Math.sin(pitch),D*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,.7,0);
   R.render(scene,cam);
  }
@@ -452,15 +457,15 @@ function loop(t){
   if(e.o.some(off=>(((e.rot?view+off-270:view-off-360)%m)+m)%m<dv))thump();
  }
  if(ac){
-  const f=Math.max(1,rpm/120*(e.rot?4:e.o.length)),now=ac.currentTime;
+  const f=Math.max(1,rpm/120*(e.rot?e.o.length*2:e.o.length)),now=ac.currentTime;
   o1.frequency.setTargetAtTime(f,now,.02);o2.frequency.setTargetAtTime(Math.max(1,rpm/120),now,.02);
-  filt.frequency.setTargetAtTime(e.d?650+rpm*.2+throttle*500:(150+rpm*.25+throttle*1200)*MUF[muf].f,now,.03);
-  o1.type=e.d?'square':'sawtooth';filt.Q.value=e.d?7:MUF[muf].q;
+  filt.frequency.setTargetAtTime(e.d?650+rpm*.2+throttle*500:(150+rpm*.25+throttle*1200)*MUF[muf].f*(e.r26?2.4:1),now,.03);
+  o1.type=e.d?'square':'sawtooth';filt.Q.value=e.d?7:e.r26?Math.max(3,MUF[muf].q):MUF[muf].q;
   gain.gain.setTargetAtTime(k===1&&rpm>60&&startT<0?(cut?.03:.07+throttle*.13)*MUF[muf].v:0,now,.03);
  }
  if(ac){
-  o3.frequency.setTargetAtTime((e.tb?600+boost*2500:200+rpm*.35)*k,ac.currentTime,.03);
-  g3.gain.setTargetAtTime(rpm>60?(e.sc?.008+throttle*.035:e.tb?boost*.03:0):0,ac.currentTime,.05);
+  o3.frequency.setTargetAtTime((e.r26?Math.max(1,rpm/7.5):e.tb?600+boost*2500:200+rpm*.35)*k,ac.currentTime,.03);
+  g3.gain.setTargetAtTime(rpm>60?(e.sc?.008+throttle*.035:e.tb?boost*.03:e.r26&&startT<0?.015+throttle*.045:0):0,ac.currentTime,.05);
  }
  if(ac){
   const now=ac.currentTime,s=$('slow').value/100,live=e.jet&&rpm>100;
