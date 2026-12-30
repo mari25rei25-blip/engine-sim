@@ -20,6 +20,9 @@ button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:
 #pick{font-size:1.1rem;min-height:54px;border-left:6px solid var(--red);text-align:left;padding:0 16px}
 #tabs,#types{display:none}
 #pick[aria-expanded=true]~#tabs{display:flex;gap:6px}
+#pager{display:none;gap:10px;align-items:center;text-align:center;font-weight:700}
+#pager span{flex:0 0 4em}
+#pick[aria-expanded=true]~#pager{display:flex}
 #types.open{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 #types button{font-size:.85rem}
 #tach{max-width:420px;margin:auto}
@@ -46,7 +49,8 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 <section><h1>ENGINE SIMULATOR</h1>
 <button id="pick" aria-expanded="false">エンジン変更：直4 ▼</button>
 <div id="tabs"><button aria-pressed="true">車・その他</button><button aria-pressed="false">航空機</button></div>
-<div class="row" id="types"></div></section>
+<div class="row" id="types"></div>
+<div id="pager"><button id="prev">◀ 前</button><span id="pno"></span><button id="next">次 ▶</button></div></section>
 <section class="card"><canvas id="tach" width="640" height="300" aria-label="回転計"></canvas>
 <div id="hand" style="display:none"><canvas id="pad" width="260" height="260" aria-label="クランクハンドル"></canvas><p id="flytxt"></p></div></section>
 <section id="view" class="card"><canvas id="eng" aria-label="3Dエンジン。ドラッグで回転"></canvas><div id="stat" class="row"></div><p>ドラッグで回転</p></section>
@@ -59,6 +63,21 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 <section class="card" id="dynocard"><button id="dyno">エンジンダイナモ測定</button><canvas id="graph" width="640" height="320" aria-label="トルクと馬力のグラフ"></canvas><p id="dyres">始動してから押してください</p></section>
 <div id="dock"><button id="ign" aria-pressed="false">エンジン始動</button><button id="gas">アクセル(長押し)</button></div>
 </main>
+<div id="tut" hidden role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:20;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px">
+<div class="card" style="max-width:340px;width:100%;display:grid;gap:12px;padding:20px"><p id="tutn"></p><b id="tutt" style="font-size:1.2rem;text-align:center"></b><p id="tutd" style="font-size:.95rem"></p><div class="row"><button id="tuts">スキップ</button><button id="tutx" aria-pressed="true">次へ</button></div></div></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const T=[['エンジンを選ぶ','一番上の「エンジン変更」から選べます。車と航空機はタブで切り替えます。'],['始動して吹かす','下の丸いボタンで始動し、「アクセル」を長押しします。音が出るので音量に注意してください。'],['手回し始動','パンター、零戦、飛燕は、始動ボタンを押したあと、出てきたハンドルを指でぐるぐる回します。'],['見る・測る','3Dエンジンはドラッグで回せます。スロー、マフラー変更、ダイナモ測定も試してみてください。']];
+let n=0,seen=false;
+try{seen=!!localStorage.getItem('engsim-tut')}catch(x){}
+const show=()=>{$('tutn').textContent=(n+1)+' / '+T.length;$('tutt').textContent=T[n][0];$('tutd').textContent=T[n][1];$('tutx').textContent=n===T.length-1?'始める':'次へ'};
+const close=()=>{$('tut').style.display='none';try{localStorage.setItem('engsim-tut','1')}catch(x){}};
+$('tutx').onclick=()=>{if(++n<T.length)show();else close()};
+$('tuts').onclick=close;
+if(seen)$('tut').style.display='none';else{$('tut').hidden=false;show()}
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -95,6 +114,17 @@ const E=[
 {n:'10式戦車',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,d:true,t:3700,i:6,lim:2900,peak:2000,idle:700,dial:3000},
 {n:'90式戦車',o:[0,270,144,54,288,198,72,342,216,126],v:Math.PI/4,d:true,two:true,t:4480,i:7,lim:2800,peak:2000,idle:700,dial:3000},
 {n:'T-90M',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,d:true,t:3970,i:7,lim:2600,peak:2000,idle:700,dial:3000},
+{n:'LFA',o:[0,72,144,216,288,360,432,504,576,648],v:Math.PI/5,r26:true,t:502,i:.16,lim:9400,peak:6800,dial:11000},
+{n:'ボクサー(EJ20)',o:[0,360,180,540],v:Math.PI/2,boxer:true,tb:true,rb:true,one:true,t:235,i:.16,lim:8200,peak:4500},
+{n:'ランエボ(4G63)',o:[0,540,180,360],tb:true,rb:true,one:true,t:228,i:.15,lim:8200,peak:4000},
+{n:'400R(R33)',o:[0,480,240,600,120,360],tb:true,rb:true,t:304,i:.19,lim:8500,peak:4500},
+{n:'400R(V37)',o:[0,120,240,360,480,600],v:Math.PI/6,tb:true,rb:true,t:361,i:.22,lim:7500,peak:3500},
+{n:'マークX(2GR)',o:[0,120,240,360,480,600],v:Math.PI/6,t:375,i:.22,lim:7600,peak:4800},
+{n:'チェイサー(1JZ)',o:[0,480,240,600,120,360],tb:true,rb:true,t:228,i:.16,lim:8000,peak:4000},
+{n:'80スープラ(2JZ)',o:[0,480,240,600,120,360],tb:true,rb:true,t:247,i:.19,lim:8000,peak:3600},
+{n:'ニンジャH2',o:[0,540,180,360],tb:true,rb:true,one:true,t:106,i:.045,lim:14000,peak:9000,idle:1300,dial:15000},
+{n:'キャラバン(YD25)',o:[0,540,180,360],d:true,t:329,i:.35,lim:4600,peak:2000,idle:750,dial:6000},
+...[['S12(FJ20ET)',145,.16],['S13(SR20DET)',160,.15],['S14(SR20DET)',172,.15],['S15(SR20DET)',190,.14]].map(([n,t,i])=>({n:'シルビア'+n,o:[0,540,180,360],tb:true,rb:true,one:true,t,i,lim:8200,peak:4500})),
 {n:'ガスタービン',eng:'AGT1500',o:[],jet:true,gt:true,noab:true,dry:1500,wet:1500,t:0,i:1}];
 [['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true],['Me262','Jumo 004',900,900,.8]]
 .forEach(([n,eng,dry,wet,sz,vec])=>E.push({n,eng,dry,wet,sz,vec,o:[],jet:true,ru:/^Su/.test(n),noab:/^Me/.test(n),t:0,i:1}));
@@ -125,12 +155,19 @@ function audio(){
 }
 E.forEach(x=>{const b=document.createElement('button');b.textContent=x.n;b.setAttribute('aria-pressed',x===e);
  b.onclick=()=>{if(e!==x){setOn(false);rpm=0;throttle=0;torque=0;cut=false;boost=0;ab=false;thrust=0;$('th').value=0}e=x;$('vecrow').style.display=x.f119||x.vec?'':'none';$('vec').value=0;dy=null;$('graph').getContext('2d').clearRect(0,0,640,320);$('dyres').textContent='始動してから押してください';$('dynocard').style.display=x.jet?'none':'';$('muf').style.display=x.jet||x.nitro?'none':'';muf=x.nitro?2:Math.max(0,[...$('muf').children].findIndex(c=>c.getAttribute('aria-pressed')==='true'));$('hand').style.display='none';fly=0;$('types').classList.remove('open');$('pick').setAttribute('aria-expanded',false);$('pick').textContent='エンジン変更：'+x.n+' ▼';[...$('types').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('types').append(b)});
-const showTab=air=>{
- [...$('types').children].forEach((b,i)=>{const x=E[i];b.style.display=!!((x.jet&&!x.ship&&!x.sf&&!x.gt)||x.radial||x.inv)===air?'':'none'});
- [...$('tabs').children].forEach((t,i)=>t.setAttribute('aria-pressed',!!i===air));
+const isAir=x=>!!((x.jet&&!x.ship&&!x.sf&&!x.gt)||x.radial||x.inv);
+const cars=E.filter(x=>!isAir(x));
+const PER=12,pages=Math.ceil(cars.length/PER);
+let tab=0,page=0;
+const showList=()=>{
+ [...$('types').children].forEach((b,i)=>{const x=E[i],show=tab?isAir(x):!isAir(x)&&Math.floor(cars.indexOf(x)/PER)===page;b.style.display=show?'':'none'});
+ [...$('tabs').children].forEach((t,i)=>t.setAttribute('aria-pressed',i===tab));
+ $('pager').style.display=tab?'none':'';$('pno').textContent=(page+1)+' / '+pages;
 };
-[...$('tabs').children].forEach((t,i)=>t.onclick=()=>showTab(!!i));
-showTab(false);
+[...$('tabs').children].forEach((t,i)=>t.onclick=()=>{tab=i;showList()});
+$('prev').onclick=()=>{page=(page+pages-1)%pages;showList()};
+$('next').onclick=()=>{page=(page+1)%pages;showList()};
+showList();
 $('pick').onclick=()=>$('pick').setAttribute('aria-expanded',$('types').classList.toggle('open'));
 const MUF=[{f:.65,q:.7,v:.65},{f:1.4,q:4.5,v:1.1},{f:3.2,q:1.2,v:1.7}];let muf=0;
 [...$('muf').children].forEach(b=>b.onclick=()=>{muf=+b.dataset.m;[...$('muf').children].forEach(c=>c.setAttribute('aria-pressed',c===b))});
@@ -525,8 +562,8 @@ function loop(t){
  }
  if(ac){
   const f=Math.max(1,rpm/120*(e.rot||e.two?e.o.length*2:e.o.length)),now=ac.currentTime;
-  o1.frequency.setTargetAtTime(f,now,.02);o2.frequency.setTargetAtTime(Math.max(1,rpm/120),now,.02);
-  filt.frequency.setTargetAtTime(e.d?650+rpm*.2+throttle*500:(150+rpm*.25+throttle*1200)*MUF[muf].f*(e.r26?2.4:1),now,.03);
+  o1.frequency.setTargetAtTime(f,now,.02);o2.frequency.setTargetAtTime(Math.max(1,e.boxer?rpm/40:rpm/120),now,.02);
+  filt.frequency.setTargetAtTime(e.d?650+rpm*.2+throttle*500:(150+rpm*.25+throttle*1200)*MUF[muf].f*(e.r26?2.4:e.boxer?.65:1),now,.03);
   o1.type=e.d?'square':'sawtooth';filt.Q.value=e.d?7:e.r26?Math.max(3,MUF[muf].q):MUF[muf].q;
   gain.gain.setTargetAtTime(k===1&&rpm>60&&startT<0?(cut?.03:.07+throttle*.13)*MUF[muf].v:0,now,.03);
  }
