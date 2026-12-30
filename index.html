@@ -46,7 +46,15 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
  #ign{flex-basis:64px;height:64px}#gas{height:64px}
 }
 </style></head><body><main>
-<section><h1>ENGINE SIMULATOR</h1>
+<section><h1>ENGINE SIMULATOR <span style="color:var(--sub)">ver 2.1</span></h1>
+<details style="font-size:.8rem;color:var(--sub)"><summary style="min-height:32px;cursor:pointer">更新履歴</summary>
+<div class="card" style="max-height:40vh;overflow:auto;line-height:1.7">
+<b>ver 2.1（12/30）</b><br>バージョン表示と更新履歴を追加<br>
+<b>ver 2.0（12/30）</b><br>エンジン音を作り直し／ダイナモ測定・チュートリアル・ページ送りを追加／LFA、ボクサー、ランエボ、400R、シルビア、ニンジャH2、アトラスなどを追加／レブで馬力が0になる表示を修正<br>
+<b>ver 1.5（12/30）</b><br>画面をリニューアル／プリウス、ファニーカー、戦車、ガスタービンを追加<br>
+<b>ver 1.2（12/29）</b><br>戦闘機、旧車、パンター、零戦などを追加／マフラー切り替え・手回し始動<br>
+<b>ver 1.0（12/28）</b><br>公開（3D表示、ロータリー対応）
+</div></details>
 <button id="pick" aria-expanded="false">エンジン変更：直4 ▼</button>
 <div id="tabs"><button aria-pressed="true">車・その他</button><button aria-pressed="false">航空機</button></div>
 <div class="row" id="types"></div>
@@ -553,6 +561,46 @@ function thump(){
  g.gain.setValueAtTime(((e.d?.12:.25)+throttle*.15)*MUF[muf].v,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);
  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.15);
 }
+let ES=null,esFor=null;
+function engBuf(){
+ const sr=ac.sampleRate,N=16,cyc=.04,b=ac.createBuffer(1,Math.ceil(sr*cyc*N),sr),d=b.getChannelData(0),L=d.length;
+ let h=0;for(const c of e.n)h=(h*31+c.charCodeAt(0))%997;
+ let [f1,f2,dec,nz,jit]=e.nitro?[62,210,9,1.3,.55]:e.d?[68,950,4,.55,.12]:e.radial||e.inv?[72,190,11,.6,.3]:e.hand?[52,140,13,.45,.15]:e.rot?[190,620,3.5,.45,.08]:e.boxer?[82,240,9,.35,.15]:(e.lim||8300)>=8400?[145,520,4.5,.3,.08]:[105,330,6,.35,.14];
+ f1*=.85+(h%31)/100;f2*=.85+(h%29)/100;
+ let ph=e.rot?Array.from({length:e.o.length*2},(_,i)=>i/(e.o.length*2)):e.o.map(o=>(o%720)/720).sort((a,b)=>a-b);
+ if(e.two)ph=ph.concat(ph.map(p=>(p+.5)%1));
+ const banks=e.v&&e.o.length===8;
+ for(let c=0;c<N;c++)ph.forEach((p,i)=>{
+  const late=e.boxer&&i%2?.035:0,amp=(1+(Math.random()-.5)*jit*2)*(e.boxer&&i%2?.55:banks&&(i===1||i===2||i===5)?1.45:1);
+  const s0=Math.floor((c+p+late+(Math.random()-.5)*jit*.02)*cyc*sr),len=Math.floor(dec*.005*sr);
+  for(let j=0;j<len;j++){const t=j/sr,env=Math.exp(-t*1000/dec)*Math.min(1,j/20);
+   d[(s0+j+L)%L]+=amp*env*(Math.sin(6.283*f1*t)+.5*Math.sin(6.283*f2*t)+nz*(Math.random()*2-1)*Math.exp(-t*2000/dec))}
+ });
+ let m=0;for(let i=0;i<L;i++)m=Math.max(m,Math.abs(d[i]));
+ for(let i=0;i<L;i++)d[i]=Math.tanh(d[i]/(m||1)*2.2);
+ return b;
+}
+function engSound(k){
+ if(!ac)return;
+ const now=ac.currentTime,set=(a,v)=>a.setTargetAtTime(v,now,.03);
+ if(!ES){
+  const comp=ac.createDynamicsCompressor(),lp=ac.createBiquadFilter(),pk=ac.createBiquadFilter(),g=ac.createGain();
+  lp.type='lowpass';pk.type='peaking';g.gain.value=0;lp.connect(pk).connect(g).connect(comp).connect(ac.destination);ES={lp,pk,g,src:null};
+ }
+ const piston=!e.jet;
+ if(piston&&esFor!==e){
+  if(ES.src)ES.src.stop();
+  ES.src=ac.createBufferSource();ES.src.buffer=engBuf();ES.src.loop=true;ES.src.connect(ES.lp);ES.src.start();esFor=e;
+ }
+ if(piston){
+  const M=MUF[e.nitro?2:muf],m=e.nitro?2:muf;
+  set(gain.gain,0);
+  set(ES.src.playbackRate,Math.max(.05,rpm/3000));
+  set(ES.lp.frequency,[700,2400,7000][m]*(.6+throttle*.8));
+  set(ES.pk.frequency,[180,1100,400][m]+rpm*[0,.12,.03][m]);set(ES.pk.gain,[2,10,6][m]);
+  set(ES.g.gain,k===1&&rpm>60&&startT<0?(cut?.12:.22+throttle*.3)*M.v:0);
+ }else set(ES.g.gain,0);
+}
 function loop(t){
  const dt=Math.min(.05,(t-last)/1000);last=t;
  step(dt);
@@ -589,7 +637,7 @@ function loop(t){
  }
  if(e.nitro&&on&&startT<0&&rpm>500&&Math.random()<dt*(8+throttle*30))bang();
  drawHand(dt);spinP+=dt*Math.min(40,rpm*.012)*$('slow').value/100;
- drawTach();drawEng();requestAnimationFrame(loop);
+ engSound(k);drawTach();drawEng();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 </script></body></html>
