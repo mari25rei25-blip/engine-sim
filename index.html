@@ -22,6 +22,8 @@ p{margin:0;font-size:.8rem;color:var(--sub)}
 #view{display:grid;gap:6px;min-width:0}
 #pick[aria-expanded=true]{background:var(--ink);color:var(--panel)}
 #types{display:none}
+#tabs{display:none;gap:4px}
+#pick[aria-expanded=true]~#tabs{display:flex}
 #types.open{display:grid;grid-template-columns:repeat(3,1fr)}
 @media(orientation:landscape){
  main{max-width:none;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:6px 10px;padding:8px max(8px,env(safe-area-inset-right,0px)) 8px max(8px,env(safe-area-inset-left,0px))}
@@ -30,10 +32,11 @@ p{margin:0;font-size:.8rem;color:var(--sub)}
  #tach{grid-row:1;width:auto;max-width:100%;max-height:36vh;justify-self:center}
  main>.row:not(#types):not(#muf){grid-row:2}
  #pick{grid-row:3;min-height:40px}
- #types{grid-row:4}
+ #tabs{grid-row:4}
+ #types{grid-row:5}
  #types button{flex:1 0 28%;min-height:36px;font-size:.8rem}
  #gas{min-height:52px}
- #view{grid-column:2;grid-row:1/span 11;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
+ #view{grid-column:2;grid-row:1/span 12;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
  #eng{height:calc(100vh - 100px);min-height:200px;aspect-ratio:auto!important}
  #stat{font-size:.7rem!important;gap:4px 8px}
  #view p{display:none}
@@ -45,6 +48,7 @@ p{margin:0;font-size:.8rem;color:var(--sub)}
 <div id="stat" class="row" style="font-weight:700;font-size:.85rem;justify-content:center"></div>
 <p>3D表示はドラッグで回せます。</p></div>
 <button id="pick" aria-expanded="false">エンジン変更：直4 ▼</button>
+<div id="tabs"><button aria-pressed="true">車・その他</button><button aria-pressed="false">航空機</button></div>
 <div class="row" id="types"></div>
 <div class="row" id="muf"><button data-m="0" aria-pressed="true">純正</button><button data-m="1" aria-pressed="false">カスタム(HKS風)</button><button data-m="2" aria-pressed="false">直管</button></div>
 <div class="row"><button id="ign" aria-pressed="false">エンジン始動</button>
@@ -80,7 +84,12 @@ const E=[
 {n:'ハコスカ',o:[0,480,240,600,120,360],t:170,i:.15,lim:8000,peak:5600},
 {n:'ケンメリ',o:[0,480,240,600,120,360],t:163,i:.2,lim:7500,peak:4400},
 {n:'ジャパン',o:[0,480,240,600,120,360],tb:true,rb:true,one:true,t:128,i:.22,lim:7200,peak:3600},
-{n:'787B',o:[0,180,90,270],rot:true,r26:true,t:614,i:.18,lim:10000,peak:7000,dial:11000}];
+{n:'787B',o:[0,180,90,270],rot:true,r26:true,t:614,i:.18,lim:10000,peak:7000,dial:11000},
+{n:'零戦(栄)',o:Array.from({length:14},(_,i)=>((i%7)*360/7+(i<7?0:180/7-180)+360*(i%7%2)+720)%720),radial:true,hand:true,t:2650,i:4.5,lim:3000,peak:2000,idle:600,dial:4000},
+{n:'飛燕(水冷V12)',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,inv:true,hand:true,t:3330,i:5.5,lim:3000,peak:2000,idle:600,dial:4000},
+{n:'RB25',o:[0,480,240,600,120,360],tb:true,rb:true,one:true,t:213,i:.18,lim:8300,peak:4500},
+{n:'RB20',o:[0,480,240,600,120,360],tb:true,rb:true,one:true,t:164,i:.14,lim:8500,peak:4500},
+{n:'VR38',o:[0,120,240,360,480,600],v:Math.PI/6,tb:true,rb:true,t:433,i:.3,lim:7800,peak:4500}];
 [['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true]]
 .forEach(([n,eng,dry,wet,sz,vec])=>E.push({n,eng,dry,wet,sz,vec,o:[],jet:true,ru:/^Su/.test(n),t:0,i:1}));
 let e=E[1],on=false,rpm=0,view=0,held=false,crank=0,cut=false,last=performance.now();
@@ -110,6 +119,12 @@ function audio(){
 }
 E.forEach(x=>{const b=document.createElement('button');b.textContent=x.n;b.setAttribute('aria-pressed',x===e);
  b.onclick=()=>{if(e!==x){setOn(false);rpm=0;throttle=0;torque=0;cut=false;boost=0;ab=false;thrust=0;$('th').value=0}e=x;$('vecrow').style.display=x.f119||x.vec?'':'none';$('vec').value=0;$('muf').style.display=x.jet?'none':'';$('hand').style.display='none';fly=0;$('types').classList.remove('open');$('pick').setAttribute('aria-expanded',false);$('pick').textContent='エンジン変更：'+x.n+' ▼';[...$('types').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('types').append(b)});
+const showTab=air=>{
+ [...$('types').children].forEach((b,i)=>{const x=E[i];b.style.display=!!((x.jet&&!x.ship&&!x.sf)||x.radial||x.inv)===air?'':'none'});
+ [...$('tabs').children].forEach((t,i)=>t.setAttribute('aria-pressed',!!i===air));
+};
+[...$('tabs').children].forEach((t,i)=>t.onclick=()=>showTab(!!i));
+showTab(false);
 $('pick').onclick=()=>$('pick').setAttribute('aria-expanded',$('types').classList.toggle('open'));
 const MUF=[{f:.65,q:.7,v:.65},{f:1.4,q:4.5,v:1.1},{f:3.2,q:1.2,v:1.7}];let muf=0;
 [...$('muf').children].forEach(b=>b.onclick=()=>{muf=+b.dataset.m;[...$('muf').children].forEach(c=>c.setAttribute('aria-pressed',c===b))});
@@ -168,7 +183,7 @@ addEventListener('keydown',ev=>{if(ev.code==='Space'){ev.preventDefault();audio(
 addEventListener('keyup',ev=>{if(ev.code==='Space'){ev.preventDefault();held=false}});
 addEventListener('blur',()=>held=false);
 const curve=r=>Math.max(.35,1-((r-(e.peak||(e.d?2200:4500)))/(e.d?3200:6000))**2);
-let throttle=0,torque=0,boost=0,lastWant=0,spin=0,ab=false,thrust=0,teb=0,jf,jg,ru,startT=-1,flare=0,snd=[];
+let throttle=0,torque=0,boost=0,lastWant=0,spin=0,ab=false,thrust=0,teb=0,jf,jg,ru,startT=-1,flare=0,snd=[],spinP=0;
 function blow(){
  if(!ac)return;
  const b=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=b.getChannelData(0);
@@ -197,7 +212,7 @@ function step(dt){
   const was=ab;ab=on&&throttle>.9&&rpm>7500;if(ab&&!was)teb=.8;teb-=dt;
   thrust=on?(rpm/9000)**3*(e.dry||(e.f119?11800:e.j58?11300:8100))+(ab?(e.wet?e.wet-e.dry:e.j58||e.f119?4100:5100):0):0;return;
  }
- const lim=e.lim||8300;if(rpm>lim)cut=true;else if(rpm<lim-300)cut=false;
+ const lim=e.radial||e.inv?1e9:e.lim||8300;if(rpm>lim)cut=true;else if(rpm<lim-300)cut=false;
  const idle=on?Math.max(0,Math.min(.3,.11+((e.idle||(e.d?750:850))-rpm)/1500)):0;
  torque=on&&!cut&&rpm>200?e.t*curve(rpm)*Math.max(throttle,idle,(flare-=dt)>0?.6:0):0;
  if(e.tb){
@@ -207,17 +222,17 @@ function step(dt){
  }
  if(muf===2&&on&&want<.05&&lastWant>.5&&rpm>3500)[0,110,190,330,420].forEach(t=>setTimeout(bang,t));
  lastWant=want;
- const fric=e.t*(.05+rpm/7500*.12);
+ const fric=e.t*(.05+(e.radial||e.inv?rpm*.00014:rpm/7500*.12));
  let net=torque-(rpm>0?fric:0);
  if(crank>0){crank-=dt;net+=e.t*.3*Math.max(0,1-rpm/600)+fric}
  rpm=Math.max(0,rpm+net/e.i*dt*(30/Math.PI)*.25);
 }
 const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 function drawTach(){
- const c=$('tach').getContext('2d'),M=e.dial||9000,a=r=>Math.PI*(.8+1.4*r/M),cx=320,cy=175;
+ const c=$('tach').getContext('2d'),M=e.radial||e.inv?6000:e.dial||9000,a=r=>Math.PI*(.8+1.4*r/M),cx=320,cy=175;
  c.clearRect(0,0,640,300);c.lineWidth=14;
  const arc=(f,t,s)=>{c.strokeStyle=s;c.beginPath();c.arc(cx,cy,140,a(f),a(t));c.stroke()};
- const red=e.jet?8600:(e.lim||8300)-600;arc(0,red,col('--metal'));arc(red,M,col('--red'));
+ const red=e.radial||e.inv?6000:e.jet?8600:(e.lim||8300)-600;arc(0,red,col('--metal'));arc(red,M,col('--red'));
  c.fillStyle=col('--ink');c.textAlign='center';c.textBaseline='middle';c.font='700 24px system-ui';
  for(let i=0;!e.jet&&i<=M/1000;i++)c.fillText(i,cx+112*Math.cos(a(i*1000)),cy+112*Math.sin(a(i*1000)));
  c.strokeStyle=col('--red');c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(cx,cy);
@@ -249,16 +264,16 @@ function cyl(r,h,m,g,open){const x=new THREE.Mesh(new THREE.CylinderGeometry(r,r
 function build(){
  if(model){scene.remove(model);model.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
  model=new THREE.Group();scene.add(model);built=e;parts=[];
- yaw=e.jet?.35:e.rot?1:.6;pitch=e.rot?.2:.35;
+ yaw=e.radial?1.15:e.jet?.35:e.rot?1:.6;pitch=e.rot?.2:.35;
  if(e.ship){buildShip();return}
  if(e.sf){buildSf();return}
  if(e.jet){buildJet();return}
  if(e.rot){buildRotary();return}
- const n=e.o.length,v=!!e.v,cols=v?n/2:n;
+ const n=e.o.length,v=!!e.v,cols=e.radial?1:v?n/2:n;
  e.o.forEach((off,i)=>{
   const g=new THREE.Group(),x=((v?i>>1:i)-(cols-1)/2)*1.05+(v?(i%2-.5)*.3:0);
-  const tilt=v?(i%2?-1:1)*e.v:0;g.position.x=x;g.rotation.x=tilt;model.add(g);
-  const bore=v?.36:.45;
+  const tilt=e.radial?(i%7)*Math.PI*2/7+(i<7?0:Math.PI/7):v?(i%2?-1:1)*e.v+(e.inv?Math.PI:0):0;g.position.x=e.radial?(i<7?-.35:.35):x;g.rotation.x=tilt;model.add(g);
+  const bore=e.radial?.3:v?.36:.45;
   cyl(bore+.03,.95,mat(0xaaccdd,.22),g,true).position.y=1.3;
   cyl(bore+.06,.08,mat(0x66757f),g).position.y=1.81;
   const piston=cyl(bore,.3,mat(0xc9d2d8),g);
@@ -274,6 +289,13 @@ function build(){
   parts.push({off,piston,gas,rod,pin,web,spray});
  });
  const shaft=cyl(.09,cols*1.05+.4,mat(0x56636c),model);shaft.rotation.z=Math.PI/2;
+ if(e.radial||e.inv){
+  model.position.y=e.radial?.7:1.4;
+  const p=new THREE.Group();p.position.x=-(cols*1.05/2+.55);model.add(p);model.prop=p;
+  for(let j=0;j<3;j++){const h=new THREE.Group();h.rotation.x=j*Math.PI*2/3;p.add(h);const b=new THREE.Mesh(new THREE.BoxGeometry(.06,2.2,.22),mat(0x6b4a32));b.position.y=1.1;b.rotation.y=.4;h.add(b)}
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(2.2,48),mat(0xc9a878,.05));disc.material.side=THREE.DoubleSide;disc.rotation.y=Math.PI/2;disc.position.x=p.position.x;model.add(disc);model.disc=disc;
+ }
+ if(e.inv)[-.75,.75].forEach(z=>{const w=cyl(.1,cols*1.05,mat(0x3b8fd9),model);w.rotation.z=Math.PI/2;w.position.set(0,-.55,z)});
  if(e.rb){
   model.turbo=(e.one?[1.3]:[-1.3,1.3]).map(x=>{
    const g=new THREE.Group();g.position.set(x,1,1.3);model.add(g);
@@ -431,11 +453,12 @@ function drawEng(){
   q.pin.position.set(0,y,z);q.web.position.set(.2,y/2,z/2);q.web.rotation.x=f;
  });
  if(R){
+  if(model.prop){model.prop.rotation.x=spinP;model.disc.material.opacity=Math.min(.28,rpm/14000)}
   if(model.turbo)model.turbo.forEach(w=>w.rotation.z=spin);
   if(model.blower)model.blower.forEach((b,i)=>b.rotation.x=(i===1?-2:2)*view*Math.PI/180+(i===1?Math.PI/2:0));
   $('stat').innerHTML=text;
   const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
-  const D=4.2+(e.jet?3.5:e.rot?(e.o.length>2?4:2.2):e.v?e.o.length/2:e.o.length)*.85;
+  const D=4.2+(e.radial?6:e.jet?3.5:e.rot?(e.o.length>2?4:2.2):e.v?e.o.length/2:e.o.length)*.85;
   cam.position.set(D*Math.sin(yaw)*Math.cos(pitch),.7+D*Math.sin(pitch),D*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,.7,0);
   R.render(scene,cam);
  }
@@ -481,7 +504,7 @@ function loop(t){
   ru.howl.forEach((o,i)=>set(o.frequency,(180+p*520)*(i?1.018:1)*s));
   set(ru.cg.gain,live?(ab?.9:throttle*.15):0);ru.n.forEach(x=>set(x.playbackRate,Math.max(.05,s)));
  }
- drawHand(dt);
+ drawHand(dt);spinP+=dt*Math.min(40,rpm*.012)*$('slow').value/100;
  drawTach();drawEng();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
