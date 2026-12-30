@@ -4,60 +4,59 @@
 <meta name="claude:search" content="4ストロークエンジンのシミュレーター。始動してアクセルを踏むと回転数、3Dのピストンとクランクの動き、排気音が変化する。単気筒、直4、直6、V8、ロータリー、直4ディーゼル、V12、過給V8、F-15とSR-71のジェットエンジン、戦艦大和の機関、SFの次元炉、RB26、F-22を選べる。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#dfe4e6;--panel:#f4f6f6;--ink:#1c2a33;--sub:#5b6b75;--metal:#9aa8b0;--red:#c8321e;--go:#f0a500;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141d23;--panel:#1e2a32;--ink:#e8eef0;--sub:#93a4ae;--metal:#7c8d97;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#141d23;--panel:#1e2a32;--ink:#e8eef0;--sub:#93a4ae;--metal:#7c8d97;color-scheme:dark}
+:root{--bg:#e6e8ec;--panel:#fff;--line:#cfd4dc;--ink:#12161d;--sub:#5a6474;--metal:#98a2b1;--red:#e0301e;--go:#f5a300;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#090b0f;--panel:#141820;--line:#272e3a;--ink:#f1f4f8;--sub:#8d99ab;--metal:#5d6879;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#090b0f;--panel:#141820;--line:#272e3a;--ink:#f1f4f8;--sub:#8d99ab;--metal:#5d6879;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:12px;display:grid;gap:10px}
-h1{font-size:1.1rem;margin:0}
-canvas{width:100%;display:block;background:var(--panel);border-radius:8px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button{flex:1;min-height:44px;border:2px solid var(--metal);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+main{max-width:640px;margin:auto;padding:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+section{display:grid;gap:8px;min-width:0;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px}
+h1{margin:0;font-size:.75rem;letter-spacing:.25em;color:var(--go)}
+canvas{width:100%;display:block}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-#gas{flex-basis:100%;min-height:76px;background:var(--go);color:#1c2a33;border:0;font-size:1.3rem}
-label{display:grid;grid-template-columns:8em 1fr;width:100%;align-items:center;color:var(--sub);font-size:.9rem}
+#pick{font-size:1.1rem;min-height:54px;border-left:6px solid var(--red);text-align:left;padding:0 16px}
+#tabs,#types{display:none}
+#pick[aria-expanded=true]~#tabs{display:flex;gap:6px}
+#types.open{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#types button{font-size:.85rem}
+#tach{max-width:420px;margin:auto}
+#eng{aspect-ratio:16/11;touch-action:none}
+#stat{font-weight:700;font-size:.78rem;justify-content:center;gap:4px 10px}
+#dock{position:sticky;bottom:0;bottom:env(safe-area-inset-bottom,0px);z-index:5;display:flex;gap:12px;align-items:center;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:22px}
+#ign{flex:0 0 84px;height:84px;border-radius:50%;border:5px solid var(--metal);background:var(--red);color:#fff;font-size:.8rem;padding:4px}
+#ign[aria-pressed=true]{background:#1f9d55;color:#fff;border-color:var(--metal)}
+#gas{height:84px;border:0;border-radius:16px;font-size:1.3rem;color:#1a1200;touch-action:none;background:repeating-linear-gradient(90deg,#0002 0 6px,#0000 6px 22px),var(--go)}
+#gas:active{transform:translateY(3px);filter:brightness(.88)}
+label{display:grid;grid-template-columns:7em 1fr;align-items:center;color:var(--sub);font-size:.85rem;min-height:36px}
 input{width:100%;accent-color:var(--red)}
-p{margin:0;font-size:.8rem;color:var(--sub)}
-#view{display:grid;gap:6px;min-width:0}
-#pick[aria-expanded=true]{background:var(--ink);color:var(--panel)}
-#types{display:none}
-#tabs{display:none;gap:4px}
-#pick[aria-expanded=true]~#tabs{display:flex}
-#types.open{display:grid;grid-template-columns:repeat(3,1fr)}
+#pad{width:200px!important;max-width:100%;margin:auto;touch-action:none;border-radius:50%}
+p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 @media(orientation:landscape){
- main{max-width:none;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:6px 10px;padding:8px max(8px,env(safe-area-inset-right,0px)) 8px max(8px,env(safe-area-inset-left,0px))}
+ main{max-width:none;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;padding:8px max(8px,env(safe-area-inset-right,0px)) 8px max(8px,env(safe-area-inset-left,0px))}
  main>*{grid-column:1}
- h1{display:none}
- #tach{grid-row:1;width:auto;max-width:100%;max-height:36vh;justify-self:center}
- main>.row:not(#types):not(#muf){grid-row:2}
- #pick{grid-row:3;min-height:40px}
- #tabs{grid-row:4}
- #types{grid-row:5}
- #types button{flex:1 0 28%;min-height:36px;font-size:.8rem}
- #gas{min-height:52px}
- #view{grid-column:2;grid-row:1/span 12;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
- #eng{height:calc(100vh - 100px);min-height:200px;aspect-ratio:auto!important}
- #stat{font-size:.7rem!important;gap:4px 8px}
- #view p{display:none}
+ #view{grid-column:2;grid-row:1/span 4;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
+ #eng{height:calc(100vh - 110px);min-height:200px;aspect-ratio:auto}
+ #tach{max-height:34vh;width:auto;max-width:100%}
+ #ign{flex-basis:64px;height:64px}#gas{height:64px}
 }
 </style></head><body><main>
-<h1>エンジンシミュレーター</h1>
-<canvas id="tach" width="640" height="300" aria-label="回転計"></canvas>
-<div id="view"><canvas id="eng" aria-label="3Dエンジン。ドラッグで回転" style="aspect-ratio:16/11;touch-action:none"></canvas>
-<div id="stat" class="row" style="font-weight:700;font-size:.85rem;justify-content:center"></div>
-<p>3D表示はドラッグで回せます。</p></div>
+<section><h1>ENGINE SIMULATOR</h1>
 <button id="pick" aria-expanded="false">エンジン変更：直4 ▼</button>
 <div id="tabs"><button aria-pressed="true">車・その他</button><button aria-pressed="false">航空機</button></div>
-<div class="row" id="types"></div>
+<div class="row" id="types"></div></section>
+<section class="card"><canvas id="tach" width="640" height="300" aria-label="回転計"></canvas>
+<div id="hand" style="display:none"><canvas id="pad" width="260" height="260" aria-label="クランクハンドル"></canvas><p id="flytxt"></p></div></section>
+<section id="view" class="card"><canvas id="eng" aria-label="3Dエンジン。ドラッグで回転"></canvas><div id="stat" class="row"></div><p>ドラッグで回転</p></section>
+<section class="card">
 <div class="row" id="muf"><button data-m="0" aria-pressed="true">純正</button><button data-m="1" aria-pressed="false">カスタム(HKS風)</button><button data-m="2" aria-pressed="false">直管</button></div>
-<div class="row"><button id="ign" aria-pressed="false">エンジン始動</button>
-<button id="gas">アクセル(長押し)</button></div>
-<div id="hand" style="display:none;text-align:center"><canvas id="pad" width="260" height="260" aria-label="クランクハンドル" style="width:220px;max-width:100%;margin:auto;touch-action:none;border-radius:50%"></canvas><p id="flytxt"></p></div>
 <label>アクセル固定<input id="th" type="range" min="0" max="100" value="0"></label>
 <label id="vecrow" style="display:none">ノズルの向き<input id="vec" type="range" min="-20" max="20" value="0"></label>
 <label>左でスロー<input id="slow" type="range" min="1" max="100" value="100"></label>
-<p>パソコンはスペースキーでもアクセル操作できます。出力とトルクは雰囲気を再現した簡易計算です。</p>
+<p>出力などは雰囲気を再現した簡易計算です。</p></section>
+<div id="dock"><button id="ign" aria-pressed="false">エンジン始動</button><button id="gas">アクセル(長押し)</button></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -89,9 +88,15 @@ const E=[
 {n:'飛燕(水冷V12)',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,inv:true,hand:true,t:3330,i:5.5,lim:3000,peak:2000,idle:600,dial:4000},
 {n:'RB25',o:[0,480,240,600,120,360],tb:true,rb:true,one:true,t:213,i:.18,lim:8300,peak:4500},
 {n:'RB20',o:[0,480,240,600,120,360],tb:true,rb:true,one:true,t:164,i:.14,lim:8500,peak:4500},
-{n:'VR38',o:[0,120,240,360,480,600],v:Math.PI/6,tb:true,rb:true,t:433,i:.3,lim:7800,peak:4500}];
-[['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true]]
-.forEach(([n,eng,dry,wet,sz,vec])=>E.push({n,eng,dry,wet,sz,vec,o:[],jet:true,ru:/^Su/.test(n),t:0,i:1}));
+{n:'VR38',o:[0,120,240,360,480,600],v:Math.PI/6,tb:true,rb:true,t:433,i:.3,lim:7800,peak:4500},
+{n:'プリウス',o:[0,540,180,360],hv:true,t:138,i:.14,lim:6000,peak:4000},
+{n:'ファニーカー',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,sc:true,nitro:true,t:10900,i:3.1,lim:8800,peak:6000,idle:2000},
+{n:'10式戦車',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,d:true,t:3700,i:6,lim:2900,peak:2000,idle:700,dial:3000},
+{n:'90式戦車',o:[0,270,144,54,288,198,72,342,216,126],v:Math.PI/4,d:true,two:true,t:4480,i:7,lim:2800,peak:2000,idle:700,dial:3000},
+{n:'T-90M',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,d:true,t:3970,i:7,lim:2600,peak:2000,idle:700,dial:3000},
+{n:'ガスタービン',eng:'AGT1500',o:[],jet:true,gt:true,noab:true,dry:1500,wet:1500,t:0,i:1}];
+[['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true],['Me262','Jumo 004',900,900,.8]]
+.forEach(([n,eng,dry,wet,sz,vec])=>E.push({n,eng,dry,wet,sz,vec,o:[],jet:true,ru:/^Su/.test(n),noab:/^Me/.test(n),t:0,i:1}));
 let e=E[1],on=false,rpm=0,view=0,held=false,crank=0,cut=false,last=performance.now();
 let ac,o1,o2,o3,g3,filt,gain;
 function audio(){
@@ -118,9 +123,9 @@ function audio(){
  ru={rg,cg,hg,rf,hf,howl,n:[loopOf(nb,rf),loopOf(pops,flt('bandpass',900,.7,cg))]};
 }
 E.forEach(x=>{const b=document.createElement('button');b.textContent=x.n;b.setAttribute('aria-pressed',x===e);
- b.onclick=()=>{if(e!==x){setOn(false);rpm=0;throttle=0;torque=0;cut=false;boost=0;ab=false;thrust=0;$('th').value=0}e=x;$('vecrow').style.display=x.f119||x.vec?'':'none';$('vec').value=0;$('muf').style.display=x.jet?'none':'';$('hand').style.display='none';fly=0;$('types').classList.remove('open');$('pick').setAttribute('aria-expanded',false);$('pick').textContent='エンジン変更：'+x.n+' ▼';[...$('types').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('types').append(b)});
+ b.onclick=()=>{if(e!==x){setOn(false);rpm=0;throttle=0;torque=0;cut=false;boost=0;ab=false;thrust=0;$('th').value=0}e=x;$('vecrow').style.display=x.f119||x.vec?'':'none';$('vec').value=0;$('muf').style.display=x.jet||x.nitro?'none':'';muf=x.nitro?2:Math.max(0,[...$('muf').children].findIndex(c=>c.getAttribute('aria-pressed')==='true'));$('hand').style.display='none';fly=0;$('types').classList.remove('open');$('pick').setAttribute('aria-expanded',false);$('pick').textContent='エンジン変更：'+x.n+' ▼';[...$('types').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('types').append(b)});
 const showTab=air=>{
- [...$('types').children].forEach((b,i)=>{const x=E[i];b.style.display=!!((x.jet&&!x.ship&&!x.sf)||x.radial||x.inv)===air?'':'none'});
+ [...$('types').children].forEach((b,i)=>{const x=E[i];b.style.display=!!((x.jet&&!x.ship&&!x.sf&&!x.gt)||x.radial||x.inv)===air?'':'none'});
  [...$('tabs').children].forEach((t,i)=>t.setAttribute('aria-pressed',!!i===air));
 };
 [...$('tabs').children].forEach((t,i)=>t.onclick=()=>showTab(!!i));
@@ -137,7 +142,7 @@ function bang(){
 }
 function starter(v){
  snd.forEach(o=>{try{o.stop()}catch(x){}});snd=[];
- if(!v||!ac||e.ship||e.sf||e.hand)return;
+ if(!v||!ac||e.ship||e.sf||e.hand||e.hv)return;
  const t=ac.currentTime;
  const tone=(type,a,b,from,to,vol,chop)=>{
   const o=ac.createOscillator(),g=ac.createGain(),m=ac.createGain();o.type=type;
@@ -152,7 +157,7 @@ function starter(v){
   tone('sawtooth',e.d?150:210,e.d?170:240,.6,1.8,.12,e.o.length>6?11:6.5);tone('square',62,68,.6,1.8,.1,6.5);
  }
 }
-function setOn(v){on=v;teb=0;crank=0;flare=0;startT=v&&!e.ship&&!e.sf?0:-1;starter(v);$('ign').setAttribute('aria-pressed',v);$('ign').textContent=v?'エンジン停止':'エンジン始動'}
+function setOn(v){on=v;teb=0;crank=0;flare=0;startT=v&&!e.ship&&!e.sf&&!e.hv?0:-1;starter(v);$('ign').setAttribute('aria-pressed',v);$('ign').textContent=v?'エンジン停止':'エンジン始動'}
 $('ign').onclick=()=>{audio();if(e.hand&&!on){const h=$('hand').style;h.display=h.display==='none'?'':'none';return}setOn(!on)};
 let fly=0,turn=0,prev=null,spd=0,fo,fg;
 const pad=$('pad'),ang2=v=>{const r=pad.getBoundingClientRect();return Math.atan2(v.clientY-r.top-r.height/2,v.clientX-r.left-r.width/2)};
@@ -209,10 +214,14 @@ function step(dt){
  }
  if(e.jet){
   cut=false;rpm+=((on?2250+throttle*6750:0)-rpm)*Math.min(1,dt*(rpm<2000?.35:.8));
-  const was=ab;ab=on&&throttle>.9&&rpm>7500;if(ab&&!was)teb=.8;teb-=dt;
+  const was=ab;ab=on&&!e.noab&&throttle>.9&&rpm>7500;if(ab&&!was)teb=.8;teb-=dt;
   thrust=on?(rpm/9000)**3*(e.dry||(e.f119?11800:e.j58?11300:8100))+(ab?(e.wet?e.wet-e.dry:e.j58||e.f119?4100:5100):0):0;return;
  }
  const lim=e.radial||e.inv?1e9:e.lim||8300;if(rpm>lim)cut=true;else if(rpm<lim-300)cut=false;
+ if(e.hv){
+  if(!on||throttle<.12){torque=0;rpm=Math.max(0,rpm-(rpm*4+50)*dt);lastWant=want;return}
+  if(rpm<900)rpm+=4000*dt;
+ }
  const idle=on?Math.max(0,Math.min(.3,.11+((e.idle||(e.d?750:850))-rpm)/1500)):0;
  torque=on&&!cut&&rpm>200?e.t*curve(rpm)*Math.max(throttle,idle,(flare-=dt)>0?.6:0):0;
  if(e.tb){
@@ -239,11 +248,12 @@ function drawTach(){
  c.lineTo(cx+125*Math.cos(a(rpm)),cy+125*Math.sin(a(rpm)));c.stroke();c.lineCap='butt';
  c.font='800 44px system-ui';c.fillText(e.ship?Math.round(rpm/40)+' rpm':e.jet?Math.round(rpm/90)+' %':Math.round(rpm/10)*10,cx,238);
  c.font='20px system-ui';c.fillStyle=col('--sub');c.fillText(e.ship?'スクリュー軸の回転数':e.sf?'炉心出力':e.jet?'タービン回転数':'rpm (目盛は×1000)',cx,275);
- c.textAlign='left';c.fillText(e.ship?'速力':e.jet?'状態':'トルク',10,235);c.textAlign='right';c.fillText(e.ship||e.sf?'出力':e.jet?'推力':'出力',630,235);
+ c.textAlign='left';c.fillText(e.ship?'速力':e.jet?'状態':'トルク',10,235);c.textAlign='right';c.fillText(e.ship||e.sf?'出力':e.gt?'出力':e.jet?'推力':'出力',630,235);
  c.fillStyle=col('--ink');c.font='700 26px system-ui';
- c.fillText(e.ship?(thrust/10000).toFixed(1)+'万馬力':e.sf?Math.round(rpm/90)+' %':e.jet?(thrust/1000).toFixed(1)+' t':Math.round(torque*rpm/7023)+' PS',630,270);c.textAlign='left';c.fillText(e.ship?(rpm/9000*27).toFixed(1)+' kt':e.sf?(rpm>8100?'臨界':'安定'):e.jet?(ab?'AB点火':'通常'):Math.round(torque)+' Nm',10,270);
+ c.fillText(e.ship?(thrust/10000).toFixed(1)+'万馬力':e.sf?Math.round(rpm/90)+' %':e.gt?Math.round(thrust)+'馬力':e.jet?(thrust/1000).toFixed(1)+' t':Math.round(torque*rpm/7023)+' PS',630,270);c.textAlign='left';c.fillText(e.ship?(rpm/9000*27).toFixed(1)+' kt':e.sf?(rpm>8100?'臨界':'安定'):e.jet?(ab?'AB点火':'通常'):Math.round(torque)+' Nm',10,270);
  if(e.tb){c.fillStyle=col('--sub');c.textAlign='center';c.font='700 22px system-ui';c.fillText('ブースト '+(boost*.8).toFixed(2),cx,100)}
  if(startT>=0){c.fillStyle=col('--red');c.textAlign='center';c.font='700 26px system-ui';c.fillText(e.jet?'スターター回転中':startT<.6?'キーON':'クランキング',cx,130)}
+ if(e.hv&&on&&rpm<60){c.fillStyle=col('--go');c.textAlign='center';c.font='700 24px system-ui';c.fillText('READY(EV)',cx,130)}
  if(cut){c.fillStyle=col('--red');c.textAlign='center';c.fillText('レブリミット',cx,130)}
 }
 const names=['吸気','圧縮','燃焼','排気'],tint=[0x3b8fd9,0x8b6fc0,0xf05a28,0x7f8c8d];
@@ -306,6 +316,11 @@ function build(){
    return w;
   });
  }
+ if(e.nitro)model.flames=e.o.map((o,i)=>{
+  const s=i%2?-1:1,x=((i>>1)-1.5)*1.05+(i%2-.5)*.3;
+  const pipe=cyl(.11,.6,mat(0xd8dde3),model);pipe.rotation.x=s*Math.PI/4;pipe.position.set(x,1.25,s*1.35);
+  const f=new THREE.Mesh(new THREE.ConeGeometry(.17,1,16),mat(0xff7a1a,.75));f.rotation.x=s*Math.PI/4;f.userData={x,s};model.add(f);return f;
+ });
  if(e.sc){
   const box=(w,h,d,m,y,z,x=0)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);model.add(b);return b};
   const len=cols*1.05;
@@ -399,7 +414,7 @@ function drawJet(){
   j.burn.material.opacity=on&&rpm>1500?.9:.2;
   j.dia.forEach(d=>d.visible=ab);
   if(e.j58){const g=on&&teb>0;j.burn.material.color.setHex(g?0x3dff6a:0xf05a28);j.fire[0].material.color.setHex(g?0x3dff6a:0xf05a28)}
-  j.fire.forEach((f,i)=>{const len=(ab?(i?1.5:2.4):throttle*(i?.3:.5))*(.92+Math.random()*.16);f.visible=on&&len>.05;f.scale.y=len||.01;const g=e.f119||e.vec?$('vec').value*Math.PI/180:0;f.rotation.z=-Math.PI/2+g;f.scale.x=e.f119?.6:1;
+  j.fire.forEach((f,i)=>{const len=(ab?(i?1.5:2.4):throttle*(i?.3:.5))*(.92+Math.random()*.16);f.visible=!e.gt&&on&&len>.05;f.scale.y=len||.01;const g=e.f119||e.vec?$('vec').value*Math.PI/180:0;f.rotation.z=-Math.PI/2+g;f.scale.x=e.f119?.6:1;
    f.position.set((e.f119||e.vec?1.6+Math.cos(g):2.5)+Math.cos(g)*len/2,.7+(e.f119||e.vec?Math.sin(g):0)+Math.sin(g)*len/2,0);if(j.noz)j.noz.rotation.z=g});
  }
  return (e.eng?`<span>${e.eng}（1基分）</span>`:'')+'<span>ファン → 圧縮機 → 燃焼室 → タービン → ノズル</span>';
@@ -440,7 +455,7 @@ function drawEng(){
  let text='';
  if(R&&built!==e)build();
  if(e.ship)text=drawShip();else if(e.sf)text=drawSf();else if(e.jet)text=drawJet();else if(e.rot)text=drawRotary();else e.o.forEach((off,i)=>{
-  const p=(view-off+720)%720,st=p/180|0,f=p*Math.PI/180;
+  const p=(view-off+720)%720,st=e.two?(p%360<180?2:1):p/180|0,f=p*Math.PI/180;
   text+=`<span style="color:#${tint[st].toString(16).padStart(6,'0')}">${i+1} ${names[st]}</span>`;
   if(!R)return;
   const q=parts[i],r=.45,l=1.05,y=r*Math.cos(f),z=r*Math.sin(f),d=y+Math.sqrt(l*l-z*z);
@@ -454,6 +469,7 @@ function drawEng(){
  });
  if(R){
   if(model.prop){model.prop.rotation.x=spinP;model.disc.material.opacity=Math.min(.28,rpm/14000)}
+  if(model.flames)model.flames.forEach(f=>{const len=(.25+throttle*1.5)*(.7+Math.random()*.6),{x,s}=f.userData,d=(.25+len/2)*.707;f.visible=on&&startT<0&&rpm>500;f.scale.y=len;f.position.set(x,1.25+d,s*(1.35+d));f.material.color.setHex(Math.random()<.2?0xffe08a:0xff6a14)});
   if(model.turbo)model.turbo.forEach(w=>w.rotation.z=spin);
   if(model.blower)model.blower.forEach((b,i)=>b.rotation.x=(i===1?-2:2)*view*Math.PI/180+(i===1?Math.PI/2:0));
   $('stat').innerHTML=text;
@@ -480,7 +496,7 @@ function loop(t){
   if(e.o.some(off=>(((e.rot?view+off-270:view-off-360)%m)+m)%m<dv))thump();
  }
  if(ac){
-  const f=Math.max(1,rpm/120*(e.rot?e.o.length*2:e.o.length)),now=ac.currentTime;
+  const f=Math.max(1,rpm/120*(e.rot||e.two?e.o.length*2:e.o.length)),now=ac.currentTime;
   o1.frequency.setTargetAtTime(f,now,.02);o2.frequency.setTargetAtTime(Math.max(1,rpm/120),now,.02);
   filt.frequency.setTargetAtTime(e.d?650+rpm*.2+throttle*500:(150+rpm*.25+throttle*1200)*MUF[muf].f*(e.r26?2.4:1),now,.03);
   o1.type=e.d?'square':'sawtooth';filt.Q.value=e.d?7:e.r26?Math.max(3,MUF[muf].q):MUF[muf].q;
@@ -504,6 +520,7 @@ function loop(t){
   ru.howl.forEach((o,i)=>set(o.frequency,(180+p*520)*(i?1.018:1)*s));
   set(ru.cg.gain,live?(ab?.9:throttle*.15):0);ru.n.forEach(x=>set(x.playbackRate,Math.max(.05,s)));
  }
+ if(e.nitro&&on&&startT<0&&rpm>500&&Math.random()<dt*(8+throttle*30))bang();
  drawHand(dt);spinP+=dt*Math.min(40,rpm*.012)*$('slow').value/100;
  drawTach();drawEng();requestAnimationFrame(loop);
 }
