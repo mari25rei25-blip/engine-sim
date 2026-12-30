@@ -46,9 +46,10 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
  #ign{flex-basis:64px;height:64px}#gas{height:64px}
 }
 </style></head><body><main>
-<section><h1>ENGINE SIMULATOR <span style="color:var(--sub)">ver 2.1</span></h1>
+<section><h1>ENGINE SIMULATOR <span style="color:var(--sub)">ver 2.2</span></h1>
 <details style="font-size:.8rem;color:var(--sub)"><summary style="min-height:32px;cursor:pointer">更新履歴</summary>
 <div class="card" style="max-height:40vh;overflow:auto;line-height:1.7">
+<b>ver 2.2（12/30）</b><br>リンカーン・コンチネンタル、軽自動車（ジムニー、ワゴンR）、ロシアのトラック（MAZ-537、KAMAZ-5320）を追加<br>
 <b>ver 2.1（12/30）</b><br>バージョン表示と更新履歴を追加<br>
 <b>ver 2.0（12/30）</b><br>エンジン音を作り直し／ダイナモ測定・チュートリアル・ページ送りを追加／LFA、ボクサー、ランエボ、400R、シルビア、ニンジャH2、アトラスなどを追加／レブで馬力が0になる表示を修正<br>
 <b>ver 1.5（12/30）</b><br>画面をリニューアル／プリウス、ファニーカー、戦車、ガスタービンを追加<br>
@@ -134,6 +135,11 @@ const E=[
 {n:'キャラバン(YD25)',o:[0,540,180,360],d:true,t:329,i:.35,lim:4600,peak:2000,idle:750,dial:6000},
 {n:'初代アトラス(SD23)',o:[0,540,180,360],d:true,t:160,i:.3,lim:4600,peak:2600,idle:700,dial:6000},
 {n:'最新アトラス(4JZ1)',o:[0,540,180,360],d:true,t:400,i:.42,lim:3800,peak:2000,idle:650,dial:5000},
+{n:'リンカーン(430 V8)',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,t:560,i:.55,lim:5200,peak:2600,idle:650,dial:6000},
+{n:'MAZ-537(D12A)',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,d:true,t:1800,i:4.5,lim:2500,peak:1700,idle:600,dial:3000},
+{n:'KAMAZ-5320(740)',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,d:true,t:640,i:.9,lim:3200,peak:1600,idle:600,dial:4000},
+{n:'ジムニー(R06Aターボ)',o:[0,480,240],tb:true,rb:true,one:true,t:57,i:.05,lim:7500,peak:3500,idle:850},
+{n:'ワゴンR(R06A NA)',o:[0,480,240],t:56,i:.045,lim:7800,peak:5000,idle:850},
 ...[['S12(FJ20ET)',145,.16],['S13(SR20DET)',160,.15],['S14(SR20DET)',172,.15],['S15(SR20DET)',190,.14]].map(([n,t,i])=>({n:'シルビア'+n,o:[0,540,180,360],tb:true,rb:true,one:true,t,i,lim:8200,peak:4500})),
 {n:'ガスタービン',eng:'AGT1500',o:[],jet:true,gt:true,noab:true,dry:1500,wet:1500,t:0,i:1}];
 [['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true],['Me262','Jumo 004',900,900,.8]]
