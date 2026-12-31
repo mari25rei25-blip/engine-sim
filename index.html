@@ -40,15 +40,22 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 @media(orientation:landscape){
  main{max-width:none;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;padding:8px max(8px,env(safe-area-inset-right,0px)) 8px max(8px,env(safe-area-inset-left,0px))}
  main>*{grid-column:1}
- #view{grid-column:2;grid-row:1/span 5;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
+ #view{grid-column:2;grid-row:1/span 8;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
  #eng{height:calc(100vh - 110px);min-height:200px;aspect-ratio:auto}
  #tach{max-height:34vh;width:auto;max-width:100%}
  #ign{flex-basis:64px;height:64px}#gas{height:64px}
 }
+
+#spec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#spec:empty{display:none}
+#spec div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;align-content:start}
+#spec span,#spec small{font-size:.65rem;color:var(--sub);font-weight:400}
+#spec small{display:block}
 </style></head><body><main>
-<section><h1>ENGINE SIMULATOR <span style="color:var(--sub)">ver 2.2</span></h1>
+<section><h1>ENGINE SIMULATOR <span style="color:var(--sub)">ver 3.0</span></h1>
 <details style="font-size:.8rem;color:var(--sub)"><summary style="min-height:32px;cursor:pointer">更新履歴</summary>
 <div class="card" style="max-height:40vh;overflow:auto;line-height:1.7">
+<b>ver 3.0（12/30）</b><br>大型アップデート：出力計算をカタログ値ベースのトルク曲線に変更／画面の調整／スペック表示を追加／MR2、トランザムを追加／エンジンエディターを追加／ボディエディターを追加／高速走行モードと車のカスタムを追加／エアロ作成を追加<br>
 <b>ver 2.2（12/30）</b><br>リンカーン・コンチネンタル、軽自動車（ジムニー、ワゴンR）、ロシアのトラック（MAZ-537、KAMAZ-5320）を追加<br>
 <b>ver 2.1（12/30）</b><br>バージョン表示と更新履歴を追加<br>
 <b>ver 2.0（12/30）</b><br>エンジン音を作り直し／ダイナモ測定・チュートリアル・ページ送りを追加／LFA、ボクサー、ランエボ、400R、シルビア、ニンジャH2、アトラスなどを追加／レブで馬力が0になる表示を修正<br>
@@ -57,6 +64,7 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 <b>ver 1.0（12/28）</b><br>公開（3D表示、ロータリー対応）
 </div></details>
 <button id="pick" aria-expanded="false">エンジン変更：直4 ▼</button>
+<div id="spec"></div>
 <div id="tabs"><button aria-pressed="true">車・その他</button><button aria-pressed="false">航空機</button></div>
 <div class="row" id="types"></div>
 <div id="pager"><button id="prev">◀ 前</button><span id="pno"></span><button id="next">次 ▶</button></div></section>
@@ -68,7 +76,21 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 <label>アクセル固定<input id="th" type="range" min="0" max="100" value="0"></label>
 <label id="vecrow" style="display:none">ノズルの向き<input id="vec" type="range" min="-20" max="20" value="0"></label>
 <label>左でスロー<input id="slow" type="range" min="1" max="100" value="100"></label>
-<p>出力などは雰囲気を再現した簡易計算です。</p></section>
+<p>車などの出力はカタログ値を目安にしたトルク曲線から計算しています（PS＝トルク×回転数÷7023.5）。</p></section>
+<details class="card"><summary style="font-weight:700;min-height:32px;cursor:pointer">エンジンエディター</summary>
+<div style="display:grid;gap:6px">
+<label>名前<input id="ed-name" maxlength="14"></label>
+<label>形式<select id="ed-lay"></select></label>
+<label>排気量 cc<input id="ed-cc" type="number"></label>
+<label>最高出力 PS<input id="ed-ps" type="number"></label>
+<label>出力の回転数<input id="ed-pr" type="number"></label>
+<label>最大トルク Nm<input id="ed-nm" type="number"></label>
+<label>トルクの回転数<input id="ed-tr" type="number"></label>
+<label>レブリミット<input id="ed-lim" type="number"></label>
+<label>ターボ<input id="ed-tb" type="checkbox" style="width:24px;height:24px"></label>
+<button id="ed-go">このエンジンを作る</button><p id="ed-msg"></p></div></details>
+<section class="card"><button id="dr-open">高速道路を走る</button></section>
+<section class="card"><button id="be-open">ボディエディター（横画面専用）</button></section>
 <section class="card" id="dynocard"><button id="dyno">エンジンダイナモ測定</button><canvas id="graph" width="640" height="320" aria-label="トルクと馬力のグラフ"></canvas><p id="dyres">始動してから押してください</p></section>
 <div id="dock"><button id="ign" aria-pressed="false">エンジン始動</button><button id="gas">アクセル(長押し)</button></div>
 </main>
@@ -138,12 +160,48 @@ const E=[
 {n:'リンカーン(430 V8)',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,t:560,i:.55,lim:5200,peak:2600,idle:650,dial:6000},
 {n:'MAZ-537(D12A)',o:[0,660,480,420,240,180,600,540,120,60,360,300],v:Math.PI/6,d:true,t:1800,i:4.5,lim:2500,peak:1700,idle:600,dial:3000},
 {n:'KAMAZ-5320(740)',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,d:true,t:640,i:.9,lim:3200,peak:1600,idle:600,dial:4000},
+{n:'MR2(3S-GTE)',o:[0,540,180,360],tb:true,rb:true,one:true,t:227,i:.15,lim:8000,peak:4000},
+{n:'トランザム(6.6L)',o:[0,630,270,180,450,360,540,90],v:Math.PI/4,t:440,i:.45,lim:5800,peak:2600,idle:700,dial:7000},
 {n:'ジムニー(R06Aターボ)',o:[0,480,240],tb:true,rb:true,one:true,t:57,i:.05,lim:7500,peak:3500,idle:850},
 {n:'ワゴンR(R06A NA)',o:[0,480,240],t:56,i:.045,lim:7800,peak:5000,idle:850},
 ...[['S12(FJ20ET)',145,.16],['S13(SR20DET)',160,.15],['S14(SR20DET)',172,.15],['S15(SR20DET)',190,.14]].map(([n,t,i])=>({n:'シルビア'+n,o:[0,540,180,360],tb:true,rb:true,one:true,t,i,lim:8200,peak:4500})),
 {n:'ガスタービン',eng:'AGT1500',o:[],jet:true,gt:true,noab:true,dry:1500,wet:1500,t:0,i:1}];
 [['F-4','J79',5400,8100,.9],['F-14','F110-GE-400',7500,12200,1],['F-16/F-2','F110-GE-129',7700,13400,1],['F/A-18E','F414',5900,10000,.85],['F-35','F135',12700,19500,1.15],['タイフーン','EJ200',6100,9200,.82],['ラファール','M88',5100,7600,.75],['Su-27','AL-31F',7700,12500,1.05],['Su-30','AL-31FP',7700,12500,1.05,true],['Su-37','AL-37FU',8500,14500,1.07,true],['Su-57','AL-41F1',9000,15000,1.05,true],['Me262','Jumo 004',900,900,.8]]
 .forEach(([n,eng,dry,wet,sz,vec])=>E.push({n,eng,dry,wet,sz,vec,o:[],jet:true,ru:/^Su/.test(n),noab:/^Me/.test(n),t:0,i:1}));
+const SPEC=Object.fromEntries(`単気筒 450 45 7500 45 6000;直4 1998 165 6800 200 4500;直6 2997 260 6500 310 4000;V8 5000 420 6500 510 4200;V8過給 6200 650 6400 850 3800;V12 6000 600 7500 650 5500;ロータリー 1308 250 8000 216 5500;ディーゼル 2200 150 3800 380 1800
+RB26 2568 280 6800 392 4400;RB25 2498 280 6400 343 3200;RB20 1998 215 6400 265 3200;AE86 1587 130 6600 149 5200;EK9 1595 185 8200 160 7500;FL5 1995 330 6500 420 2600;パンター 23095 700 3000 1850 2100;ハコスカ 1989 160 7000 177 5600;ケンメリ 1998 130 6000 172 4400;ジャパン 1998 145 5600 206 3200
+787B 2616 700 9000 608 6500;零戦(栄) 27900 940 2550 2700 2200;飛燕(水冷V12) 33900 1175 2500 3400 2100;VR38 3799 570 6800 637 3300;プリウス 1797 98 5200 142 3600;ファニーカー 8193 11000 8400 10000 6500;10式戦車 0 1200 2300 4000 1600;90式戦車 21500 1500 2400 4600 1600;T-90M 38880 1130 2000 4520 1400
+LFA 4805 560 8700 480 6800;ボクサー(EJ20) 1994 308 6400 422 4400;ランエボ(4G63) 1997 280 6500 400 3000;400R(R33) 2771 400 6800 469 4400;400R(V37) 2997 405 6400 475 3000;マークX(2GR) 3456 318 6400 380 4800;チェイサー(1JZ) 2491 280 6200 378 2400;80スープラ(2JZ) 2997 280 5600 451 3600
+シルビアS12(FJ20ET) 1990 190 6400 225 4800;シルビアS13(SR20DET) 1998 205 6000 275 4000;シルビアS14(SR20DET) 1998 220 6000 275 4800;シルビアS15(SR20DET) 1998 250 6400 275 4800;ニンジャH2 998 231 11500 141 11000;キャラバン(YD25) 2488 129 3200 356 1600;初代アトラス(SD23) 2289 73 4300 142 2200;最新アトラス(4JZ1) 2999 150 2800 375 1400
+リンカーン(430 V8) 7046 304 4100 630 2000;ジムニー(R06Aターボ) 658 64 6000 96 3500;ワゴンR(R06A NA) 658 49 6500 58 5000;MAZ-537(D12A) 38880 525 2100 2200 1400;KAMAZ-5320(740) 10850 210 2600 637 1600;MR2(3S-GTE) 1998 245 6000 304 4000;トランザム(6.6L) 6558 203 3600 441 2400`.split(/[;\n]/).map(r=>{const a=r.split(' '),v=a.splice(-5).map(Number);return[a.join(' '),v]}));
+E.forEach(x=>{const d=SPEC[x.n];if(d&&!x.jet){x.sp=d;x.i*=d[3]/x.t;x.t=d[3]}});
+function tor(r){
+ if(!e.sp)return e.t*curve(r);
+ const [,ps,pr,tm,tr]=e.sp,tp=ps*7023.5/pr;
+ if(r<=tr)return tm*(1-.45*((tr-r)/tr)**2);
+ if(r>=pr)return ps*Math.max(.3,1-1.5*((r-pr)/pr)**2)*7023.5/r;
+ const pn=tm*tr/7023.5,pw=ps-(ps-pn)*((pr-r)/(pr-tr))**2;
+ return Math.min(tm,pw*7023.5/r);
+}
+let specFor=null;
+function showSpec(){
+ specFor=e;const d=e.sp;
+ document.getElementById('spec').innerHTML=d?[['排気量',d[0]?d[0].toLocaleString()+'cc':'—'],['最高出力',d[1]+'PS<small>'+d[2]+'rpm</small>'],['最大トルク',d[3]+'Nm<small>'+d[4]+'rpm</small>']].map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join(''):'';
+}
+const H=Math.PI,LAY={'単気筒':{o:[0]},'直3':{o:[0,480,240]},'直4':{o:[0,540,180,360]},'直6':{o:[0,480,240,600,120,360]},'水平対向4':{o:[0,360,180,540],v:H/2,boxer:true},'V6':{o:[0,120,240,360,480,600],v:H/6},'V8':{o:[0,630,270,180,450,360,540,90],v:H/4},'V10':{o:[0,72,144,216,288,360,432,504,576,648],v:H/5},'V12':{o:[0,660,480,420,240,180,600,540,120,60,360,300],v:H/6},'ロータリー2':{o:[0,180],rot:true},'ロータリー4':{o:[0,180,90,270],rot:true}};
+const CU={n:'マイエンジン'};E.push(CU);
+function applyCU(p){
+ const num=(v,a,b,d)=>Math.min(b,Math.max(a,Math.round(+v)||d));
+ p.lay=LAY[p.lay]?p.lay:'直4';p.name=String(p.name||'マイエンジン').slice(0,14);
+ p.cc=num(p.cc,50,50000,2000);p.ps=num(p.ps,5,12000,200);p.pr=num(p.pr,1500,14000,6500);
+ p.tr=num(p.tr,1000,p.pr-500,Math.min(4000,p.pr-500));p.nm=num(p.nm,5,15000,250);p.nm=Math.max(p.nm,Math.ceil(p.ps*7023.5/p.pr));
+ p.lim=num(p.lim,p.pr,15000,p.pr+1000);
+ for(const k of['v','rot','boxer','tb','rb','one'])delete CU[k];
+ Object.assign(CU,LAY[p.lay],{n:p.name,t:p.nm,i:p.nm*.0007,lim:p.lim,dial:Math.max(9000,Math.ceil((p.lim+500)/1000)*1000),sp:[p.cc,p.ps,p.pr,p.nm,p.tr]},p.tb?{tb:true,rb:true,one:true}:{});
+ return p;
+}
+let saved={};try{saved=JSON.parse(localStorage.getItem('engsim-custom'))||{}}catch(x){}
+saved=applyCU(saved);
 let e=E[1],on=false,rpm=0,view=0,held=false,crank=0,cut=false,last=performance.now();
 let ac,o1,o2,o3,g3,filt,gain;
 function audio(){
@@ -184,6 +242,18 @@ const showList=()=>{
 $('prev').onclick=()=>{page=(page+pages-1)%pages;showList()};
 $('next').onclick=()=>{page=(page+1)%pages;showList()};
 showList();
+const EF=['name','lay','cc','ps','pr','nm','tr','lim'];
+Object.keys(LAY).forEach(k=>{const o=document.createElement('option');o.textContent=k;$('ed-lay').append(o)});
+const fill=p=>{EF.forEach(k=>$('ed-'+k).value=p[k]);$('ed-tb').checked=!!p.tb};
+fill(saved);
+$('ed-go').onclick=()=>{
+ const p={tb:$('ed-tb').checked};EF.forEach(k=>p[k]=$('ed-'+k).value);
+ saved=applyCU(p);fill(saved);
+ try{localStorage.setItem('engsim-custom',JSON.stringify(saved))}catch(x){}
+ setOn(false);rpm=0;boost=0;torque=0;built=specFor=esFor=null;
+ const b=$('types').children[E.indexOf(CU)];b.textContent=CU.n;b.onclick();
+ $('ed-msg').textContent='作成しました。「エンジン始動」を押してください（合わない数値は自動で調整します）';
+};
 $('pick').onclick=()=>$('pick').setAttribute('aria-expanded',$('types').classList.toggle('open'));
 const MUF=[{f:.65,q:.7,v:.65},{f:1.4,q:4.5,v:1.1},{f:3.2,q:1.2,v:1.7}];let muf=0;
 [...$('muf').children].forEach(b=>b.onclick=()=>{muf=+b.dataset.m;[...$('muf').children].forEach(c=>c.setAttribute('aria-pressed',c===b))});
@@ -220,8 +290,8 @@ $('dyno').onclick=()=>{
 function dynoStep(dt){
  const top=e.radial||e.inv?e.lim:e.lim||8300,from=e.idle||900;
  dy.r=Math.min(top,dy.r+(top-from)/8*dt);rpm=dy.r;throttle=1;cut=false;
- if(e.tb)boost=Math.max(0,Math.min(1,(rpm-2500)/2500));
- torque=e.t*curve(rpm)*(e.tb?1+boost*.6:1);
+ if(e.tb)boost=e.sp?1:Math.max(0,Math.min(1,(rpm-2500)/2500));
+ torque=tor(rpm)*(e.tb?(e.sp?.65+.35*boost:1+boost*.6):1);
  dy.pts.push([rpm,torque,torque*rpm/7023]);
  const c=$('graph').getContext('2d'),mt=Math.max(...dy.pts.map(p=>p[1])),mp=Math.max(...dy.pts.map(p=>p[2]));
  c.clearRect(0,0,640,320);c.lineWidth=2;c.strokeStyle=col('--line');
@@ -236,6 +306,7 @@ function dynoStep(dt){
   dy=null;
  }
 }
+let DRV=null;
 function setOn(v){on=v;teb=0;crank=0;flare=0;startT=v&&!e.ship&&!e.sf&&!e.hv?0:-1;starter(v);$('ign').setAttribute('aria-pressed',v);$('ign').textContent=v?'エンジン停止':'エンジン始動'}
 $('ign').onclick=()=>{audio();if(e.hand&&!on){const h=$('hand').style;h.display=h.display==='none'?'':'none';return}setOn(!on)};
 let fly=0,turn=0,prev=null,spd=0,fo,fg;
@@ -282,6 +353,7 @@ function step(dt){
  if(e.ship||e.sf){
   cut=false;ab=false;rpm+=((on?1800+throttle*7200:0)-rpm)*Math.min(1,dt*(e.ship?.15:.5));thrust=(rpm/9000)**3*150000;return;
  }
+ if(DRV&&on&&startT<0){DRV(dt);return}
  if(dy){if(on&&startT<0&&!e.jet){dynoStep(dt);return}dy=null;$('dyres').textContent='測定を中止しました'}
  if(startT>=0){
   startT+=dt;cut=false;torque=0;thrust=0;ab=false;
@@ -303,11 +375,11 @@ function step(dt){
   if(rpm<900)rpm+=4000*dt;
  }
  const idle=on?Math.max(0,Math.min(.3,.11+((e.idle||(e.d?750:850))-rpm)/1500)):0;
- torque=on&&!cut&&rpm>200?e.t*curve(rpm)*Math.max(throttle,idle,(flare-=dt)>0?.6:0):0;
+ torque=on&&!cut&&rpm>200?tor(rpm)*Math.max(throttle,idle,(flare-=dt)>0?.6:0):0;
  if(e.tb){
   if(on&&want<.05&&lastWant>.5&&boost>.3){blow();boost*=.2}
   const goal=on?throttle*Math.max(0,Math.min(1,(rpm-2500)/2500)):0;
-  boost+=(goal-boost)*Math.min(1,dt*1.8);torque*=1+boost*.6;spin+=dt*(on?2+boost*30:0);
+  boost+=(goal-boost)*Math.min(1,dt*1.8);torque*=e.sp?.65+.35*boost:1+boost*.6;spin+=dt*(on?2+boost*30:0);
  }
  if(muf===2&&on&&want<.05&&lastWant>.5&&rpm>3500)[0,110,190,330,420].forEach(t=>setTimeout(bang,t));
  lastWant=want;
@@ -317,7 +389,7 @@ function step(dt){
  rpm=Math.max(0,rpm+net/e.i*dt*(30/Math.PI)*.25);
 }
 const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
-const tq=()=>cut&&on?e.t*curve(rpm)*throttle*(e.tb?1+boost*.6:1):torque;
+const tq=()=>cut&&on?tor(rpm)*throttle*(e.tb?(e.sp?.65+.35*boost:1+boost*.6):1):torque;
 function drawTach(){
  const c=$('tach').getContext('2d'),M=e.radial||e.inv?6000:e.dial||9000,a=r=>Math.PI*(.8+1.4*r/M),cx=320,cy=175;
  c.clearRect(0,0,640,300);c.lineWidth=14;
@@ -642,8 +714,268 @@ function loop(t){
   set(ru.cg.gain,live?(ab?.9:throttle*.15):0);ru.n.forEach(x=>set(x.playbackRate,Math.max(.05,s)));
  }
  if(e.nitro&&on&&startT<0&&rpm>500&&Math.random()<dt*(8+throttle*30))bang();
+ if(specFor!==e)showSpec();
  drawHand(dt);spinP+=dt*Math.min(40,rpm*.012)*$('slow').value/100;
  engSound(k);drawTach();drawEng();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-</script></body></html>
+</script><div id="be" style="display:none">
+<style>
+#be{position:fixed;inset:0;z-index:30;background:var(--bg);grid-template-columns:96px minmax(0,1fr) 96px;grid-template-rows:100%;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#be>div{overflow:auto;display:flex;flex-direction:column;gap:5px;padding:5px;min-height:0}
+#be button{flex:none;min-height:38px;font-size:.8rem}
+#be canvas{width:100%;height:100%;touch-action:none}
+#be-rot{display:none;position:fixed;inset:0;z-index:31;background:var(--bg);flex-direction:column;gap:16px;align-items:center;justify-content:center;padding:24px}
+#be-rot button{flex:none;padding:0 24px}
+</style>
+<div><button data-m="grab" aria-pressed="true">引っぱる</button><button data-m="smooth" aria-pressed="false">なめらか</button><button data-m="move" aria-pressed="false">パーツ移動</button><button data-m="view" aria-pressed="false">視点</button>
+<p>ブラシ</p><input id="be-r" type="range" min="2" max="15" value="7"><button id="be-mir" aria-pressed="true">左右対称</button><button id="be-undo">元に戻す</button><button id="be-close">閉じる</button></div>
+<canvas id="be-c" aria-label="ボディの造形画面"></canvas>
+<div><button data-add="box">＋箱</button><button data-add="cyl">＋円柱</button><button data-add="ball">＋球</button><button data-add="wheel">＋タイヤ</button>
+<button data-op="big">大きく</button><button data-op="small">小さく</button><button data-op="flat">薄く</button><button data-op="turn">回す</button><button data-op="del">削除</button>
+<input id="be-col" type="color" value="#c8321e" aria-label="色" style="min-height:36px"><button data-v="side">横</button><button data-v="front">前</button><button data-v="top">上</button><button data-v="free">斜め</button><button id="be-new">最初から</button></div>
+</div>
+<div id="be-rot"><b>スマホを横向きにしてください</b><p>ボディエディターは横画面専用です。</p><button id="be-back">戻る</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),land=matchMedia('(orientation:landscape)');
+let open=false,R,scene,cam,body,group,ring,mode='grab',mir=true,sel=null,state,hist=[],yaw=.6,pitch=.35,dist=8,base,ids,nb,act=null;
+const V=(a=0,b=0,c=0)=>new THREE.Vector3(a,b,c),pts=new Map();
+function sync(){const on=open&&land.matches;$('be').style.display=on?'grid':'none';$('be-rot').style.display=open&&!land.matches?'flex':'none';if(on){init();draw()}}
+$('be-open').onclick=()=>{open=true;sync()};
+$('be-close').onclick=$('be-back').onclick=()=>{open=false;sync()};
+addEventListener('resize',sync);
+function fresh(){
+ const b=[];base.forEach(([x,y,z])=>{const cab=x>-1&&x<.9,h=cab?1:.3;const ny=y>0?y*2*h:y*.8;b.push(x,ny,z*(y>.3&&cab?.82:1))});
+ const parts=[];[-1.35,1.35].forEach(x=>[-.95,.95].forEach(z=>parts.push({t:'wheel',p:[x,-.4,z],s:[1,1,1],r:0,c:'#22252a'})));
+ return{b,c:'#c8321e',parts};
+}
+function init(){
+ if(R)return;
+ R=new THREE.WebGLRenderer({canvas:$('be-c'),antialias:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio));
+ scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(35,1,.1,100);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x445566,.85));const l=new THREE.DirectionalLight(0xffffff,.7);l.position.set(3,6,4);scene.add(l);
+ const grid=new THREE.GridHelper(10,20,0x888888,0x555555);grid.position.y=-.76;scene.add(grid);
+ const g=new THREE.BoxGeometry(4,.9,1.8,20,6,10);base=[];
+ const a=g.attributes.position;ids=[];
+ for(let i=0;i<a.count;i++){const v=[a.getX(i),a.getY(i)/.9,a.getZ(i)],k=v.map(n=>n.toFixed(3)).join();if(!pts.has(k)){pts.set(k,base.length);base.push(v)}ids.push(pts.get(k))}
+ nb=base.map(()=>new Set());const ix=g.index.array;
+ for(let i=0;i<ix.length;i+=3){const t=[0,1,2].map(j=>ids[ix[i+j]]);t.forEach(u=>t.forEach(w=>u!==w&&nb[u].add(w)))}
+ body=new THREE.Mesh(g,new THREE.MeshStandardMaterial({metalness:.4,roughness:.35}));scene.add(body);
+ group=new THREE.Group();scene.add(group);
+ ring=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),new THREE.MeshBasicMaterial({color:0xffc400,wireframe:true,transparent:true,opacity:.35}));ring.visible=false;scene.add(ring);
+ try{state=JSON.parse(localStorage.getItem('engsim-body'))}catch(x){}
+ if(!state||!state.b||state.b.length!==base.length*3)state=fresh();
+ apply();
+}
+const GEO={box:()=>new THREE.BoxGeometry(.8,.25,.8),cyl:()=>new THREE.CylinderGeometry(.18,.18,.8,24),ball:()=>new THREE.SphereGeometry(.3,24,16),wheel:()=>new THREE.CylinderGeometry(.42,.42,.3,28).rotateX(Math.PI/2)};
+function mesh(){const a=body.geometry.attributes.position;ids.forEach((u,i)=>a.setXYZ(i,state.b[u*3],state.b[u*3+1],state.b[u*3+2]));a.needsUpdate=true;body.geometry.computeVertexNormals();body.geometry.computeBoundingSphere();body.material.color.set(state.c)}
+function apply(){
+ mesh();group.children.slice().forEach(m=>{group.remove(m);m.geometry.dispose();m.material.dispose()});
+ state.parts.forEach((q,i)=>{const m=new THREE.Mesh(GEO[q.t](),new THREE.MeshStandardMaterial({color:q.c,metalness:.3,roughness:.5,emissive:i===sel?0x554400:0}));m.position.fromArray(q.p);m.scale.fromArray(q.s);m.rotation.z=q.r;group.add(m)});
+}
+const keep=()=>{hist.push(JSON.stringify(state));if(hist.length>30)hist.shift()};
+const save=()=>{try{localStorage.setItem('engsim-body',JSON.stringify(state))}catch(x){}};
+function draw(){
+ if(!R||!open||!land.matches)return;const c=$('be-c'),w=c.clientWidth,h=c.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+ cam.position.set(dist*Math.sin(yaw)*Math.cos(pitch),dist*Math.sin(pitch),dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,0,0);R.render(scene,cam);
+}
+const ray=()=>new THREE.Raycaster(),cv=$('be-c'),touch=new Map();
+function aim(v){const b=cv.getBoundingClientRect(),r=ray();r.setFromCamera({x:(v.clientX-b.left)/b.width*2-1,y:1-(v.clientY-b.top)/b.height*2},cam);return r}
+const radius=()=>$('be-r').value/10;
+const fall=d=>{const t=Math.max(0,1-d/radius());return t*t*(3-2*t)};
+function smooth(at){
+ const m=V(at.x,at.y,-at.z),src=state.b.slice();
+ base.forEach((_,u)=>{const q=V().fromArray(src,u*3),w=Math.max(fall(q.distanceTo(at)),mir?fall(q.distanceTo(m)):0)*.5;if(!w)return;const a=V();nb[u].forEach(n=>a.add(V().fromArray(src,n*3)));q.lerp(a.divideScalar(nb[u].size),w).toArray(state.b,u*3)});mesh();
+}
+cv.onpointerdown=v=>{
+ cv.setPointerCapture(v.pointerId);touch.set(v.pointerId,[v.clientX,v.clientY]);
+ if(touch.size>1){act={k:'pinch'};ring.visible=false;return}
+ const r=aim(v);act={k:'orbit'};
+ if(mode==='move'){const h=r.intersectObjects(group.children)[0];const i=h?group.children.indexOf(h.object):null;sel=i;apply();
+  if(h){keep();act={k:'move',at:h.point.clone(),from:V().fromArray(state.parts[i].p)}}}
+ else if(mode!=='view'){const h=r.intersectObject(body)[0];if(h){keep();act={k:mode,at:h.point.clone(),from:state.b.slice()};ring.position.copy(h.point);ring.scale.setScalar(radius());ring.visible=true;if(mode==='smooth')smooth(h.point)}}
+ if(act.at)act.plane=new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(V()),act.at);
+ draw();
+};
+cv.onpointermove=v=>{
+ const old=touch.get(v.pointerId);if(!old||!act)return;
+ if(act.k==='pinch'){const o=[...touch].find(t=>t[0]!==v.pointerId);if(o){const d=p=>Math.hypot(p[0]-o[1][0],p[1]-o[1][1]);dist=Math.max(4,Math.min(16,dist*d(old)/Math.max(1,d([v.clientX,v.clientY]))))}}
+ else if(act.k==='orbit'){yaw-=(v.clientX-old[0])*.01;pitch=Math.max(-.4,Math.min(1.5,pitch+(v.clientY-old[1])*.008))}
+ else if(act.k==='smooth'){const h=aim(v).intersectObject(body)[0];if(h){ring.position.copy(h.point);smooth(h.point)}}
+ else{const at=aim(v).ray.intersectPlane(act.plane,V());if(at){const d=at.sub(act.at);
+  if(act.k==='move'){d.add(act.from).toArray(state.parts[sel].p);group.children[sel].position.fromArray(state.parts[sel].p)}
+  else{const m=V(act.at.x,act.at.y,-act.at.z),dm=V(d.x,d.y,-d.z);
+   base.forEach((_,u)=>{const q=V().fromArray(act.from,u*3);let a=fall(q.distanceTo(act.at)),b=mir?fall(q.distanceTo(m)):0;const n=Math.max(1,a+b);q.addScaledVector(d,a/n).addScaledVector(dm,b/n).toArray(state.b,u*3)});mesh();ring.position.copy(act.at).add(d)}}}
+ touch.set(v.pointerId,[v.clientX,v.clientY]);draw();
+};
+cv.onpointerup=cv.onpointercancel=v=>{touch.delete(v.pointerId);if(!touch.size){act=null;ring.visible=false;save();draw()}};
+const all=q=>[...document.querySelectorAll('#be '+q)];
+all('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;all('[data-m]').forEach(c=>c.setAttribute('aria-pressed',c===b))});
+const done=()=>{apply();save();draw()};
+all('[data-add]').forEach(b=>b.onclick=()=>{keep();const t=b.dataset.add;state.parts.push({t,p:[0,1.3,t==='wheel'?.95:0],s:[1,1,1],r:0,c:t==='wheel'?'#22252a':$('be-col').value});sel=state.parts.length-1;all('[data-m="move"]')[0].onclick();done()});
+all('[data-op]').forEach(b=>b.onclick=()=>{const q=state.parts[sel],o=b.dataset.op;if(!q)return;keep();
+ if(o==='del'){state.parts.splice(sel,1);sel=null}else if(o==='turn')q.r+=Math.PI/8;else if(o==='flat')q.s[1]*=.75;else q.s=q.s.map(n=>n*(o==='big'?1.2:1/1.2));done()});
+all('[data-v]').forEach(b=>b.onclick=()=>{[yaw,pitch]={side:[0,0],front:[-Math.PI/2,0],top:[0,1.5],free:[.6,.35]}[b.dataset.v];draw()});
+$('be-col').onchange=()=>{keep();if(state.parts[sel]&&mode==='move')state.parts[sel].c=$('be-col').value;else state.c=$('be-col').value;done()};
+$('be-mir').onclick=()=>{mir=!mir;$('be-mir').setAttribute('aria-pressed',mir)};
+$('be-undo').onclick=()=>{const h=hist.pop();if(h){state=JSON.parse(h);sel=null;done()}};
+$('be-new').onclick=()=>{keep();state=fresh();sel=null;done()};
+}
+</script>
+<div id="dr" style="display:none">
+<style>
+#dr{position:fixed;inset:0;z-index:25;background:#9cc4e8}
+#dr canvas{width:100%;height:100%;display:block}
+#dr .b{position:absolute;display:flex;gap:8px}
+#dr button{flex:none;min-width:64px;touch-action:none}
+#dr-hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;background:#000a;color:#fff;border-radius:10px;padding:6px 12px;font-weight:700}
+#dr-set{position:absolute;top:calc(env(safe-area-inset-top,0px) + 60px);right:8px;max-height:55%;overflow:auto;width:190px;background:var(--panel);border-radius:12px;padding:8px;display:none;gap:6px;flex-direction:column}
+#dr-set button{min-height:36px}
+#dr canvas{touch-action:none}
+#dr-aero{position:absolute;display:none;flex-direction:column;gap:4px;left:0;right:0;bottom:0;max-height:50%;overflow:auto;background:var(--panel);padding:8px}
+#dr-aero .row button{min-height:36px;min-width:0;flex:1}
+#dr-aero label{min-height:28px}
+@media(orientation:landscape){#dr-aero{right:auto;top:52px;width:44%;max-height:none}}
+</style>
+<canvas id="dr-c" aria-label="高速道路の走行画面"></canvas><div id="dr-hud"></div>
+<div class="b" style="top:calc(env(safe-area-inset-top,0px) + 8px);right:8px"><button id="dr-cus">カスタム</button><button id="dr-x">戻る</button></div>
+<div id="dr-set"><label>車高<input id="dr-h" type="range" min="0" max="20" value="8"></label><label>車体色<input id="dr-col" type="color" value="#e8e8ee"></label><label>ホイール<input id="dr-wc" type="color" value="#c9ced6"></label>
+<button data-k="lip">フロントリップ</button><button data-k="side">サイドステップ</button><button data-k="wing">リアウイング</button><button data-k="fender">オーバーフェンダー</button><button data-k="own">自作ボディを使う</button><button id="dr-ae">エアロを作る</button></div>
+<div id="dr-aero"><div class="row"><button data-t="plate">＋板</button><button data-t="wedge">＋くさび</button><button data-t="wing">＋羽根</button><button data-t="tube">＋筒</button></div>
+<b id="ae-n"></b><div id="ae-s"></div><div class="row"><button id="ae-next">次を選ぶ</button><button id="ae-m">左右対称</button><button id="ae-del">削除</button><input id="ae-c" type="color" value="#111316" aria-label="パーツの色"><button id="ae-ok">完成</button></div></div>
+<div id="dr-pad">
+<div class="b" style="left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px)"><button id="dr-l" style="height:76px">◀</button><button id="dr-r" style="height:76px">▶</button></div>
+<div class="b" style="right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px)"><button id="dr-br" style="height:76px">ブレーキ</button><button id="dr-ac" style="height:96px;min-width:96px;background:var(--go);color:#1a1200">アクセル</button></div></div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i);
+let R,scene,cam,car,dashes=[],traffic=[],v=0,gear=0,x=0,odo=0,open=false,last=0,L=0,Rr=0,br=0,hit=0,ed=false,sel=0,ay=.9,px=null;
+let cfg={h:8,col:'#e8e8ee',wc:'#c9ced6',lip:false,side:false,wing:false,fender:false,own:false};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('engsim-car')))}catch(q){}
+const M=c=>new THREE.MeshStandardMaterial({color:c,metalness:.35,roughness:.45});
+const box=(g,w,h,d,m,px,py,pz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(px,py,pz);g.add(o);return o};
+function ownBody(){
+ let st;try{st=JSON.parse(localStorage.getItem('engsim-body'))}catch(q){}
+ if(!st)return null;
+ const g=new THREE.BoxGeometry(4,.9,1.8,20,6,10),a=g.attributes.position,map=new Map(),ids=[];
+ for(let i=0;i<a.count;i++){const k=[a.getX(i),a.getY(i)/.9,a.getZ(i)].map(n=>n.toFixed(3)).join();if(!map.has(k))map.set(k,map.size);ids.push(map.get(k))}
+ if(st.b.length!==map.size*3)return null;
+ ids.forEach((u,i)=>a.setXYZ(i,st.b[u*3],st.b[u*3+1],st.b[u*3+2]));g.computeVertexNormals();
+ const o=new THREE.Group();o.add(new THREE.Mesh(g,M(st.c)));
+ const geo={box:()=>new THREE.BoxGeometry(.8,.25,.8),cyl:()=>new THREE.CylinderGeometry(.18,.18,.8,20),ball:()=>new THREE.SphereGeometry(.3,20,14),wheel:()=>new THREE.CylinderGeometry(.42,.42,.3,24).rotateX(Math.PI/2)};
+ st.parts.forEach(q=>{const m=new THREE.Mesh(geo[q.t](),M(q.c));m.position.fromArray(q.p);m.scale.fromArray(q.s);m.rotation.z=q.r;o.add(m)});
+ o.scale.setScalar(.8);o.position.y=.65;return o;
+}
+function addAero(u){
+ (cfg.aero||[]).forEach((q,i)=>(q.m&&q.z>0?[1,-1]:[1]).forEach(side=>{
+  const g=new THREE.Group();g.position.set(q.x/100,q.y/100,side*q.z/100);g.rotation.z=-q.a*Math.PI/180;u.add(g);
+  const w=q.w/100,h=q.h/100,d=q.d/100,m=M(q.c);if(open&&ed&&i===sel)m.emissive.setHex(0x665500);
+  if(q.t==='tube'){const o=new THREE.Mesh(new THREE.CylinderGeometry(h/2,h/2,w,20).rotateZ(Math.PI/2),m);g.add(o);return}
+  const geo=new THREE.BoxGeometry(w,h,d);
+  if(q.t==='wedge'){const a=geo.attributes.position;for(let j=0;j<a.count;j++)if(a.getX(j)<0&&a.getY(j)>0)a.setY(j,-h/2+.01);geo.computeVertexNormals()}
+  g.add(new THREE.Mesh(geo,m));
+  if(q.t==='wing')[-.35,.35].forEach(k=>box(g,.07,.25,.05,m,0,-.13,d*k));
+ }));
+}
+const AS=[['x','前後',-200,200],['y','高さ',0,230],['z','左右',0,110],['w','長さ',4,220],['h','厚み',2,80],['d','幅',4,190],['a','角度',-45,45]];
+const NEW={plate:{x:-160,y:30,z:0,w:30,h:6,d:155},wedge:{x:-130,y:95,z:0,w:50,h:14,d:60},wing:{x:145,y:180,z:0,w:35,h:5,d:150},tube:{x:155,y:35,z:45,w:30,h:14,d:14}};
+function panel(){
+ const q=(cfg.aero||[])[sel];
+ AS.forEach(([k])=>{$('ae-'+k).disabled=!q;if(q)$('ae-'+k).value=q[k]});
+ $('ae-n').textContent=q?`パーツ ${sel+1} / ${cfg.aero.length}`:'パーツを追加してください';
+ if(q){$('ae-c').value=q.c;$('ae-m').setAttribute('aria-pressed',q.m)}
+}
+function aero(flag){
+ ed=flag;$('dr-aero').style.display=ed?'flex':'none';$('dr-set').style.display='none';$('dr-pad').style.display=ed?'none':'';
+ held=false;v=0;traffic.forEach((q,i)=>{q.o.visible=!ed;q.o.position.z=-35-i*25});rebuild();panel();
+}
+/* 前が-x */
+function makeCar(c,custom){
+ const g=new THREE.Group();g.rotation.y=-Math.PI/2;
+ if(custom&&cfg.own){const o=ownBody();if(o){g.add(o);addAero(g);return g}}
+ const u=new THREE.Group();g.add(u);const h=custom?cfg.h/100:.08,body=M(c),dark=M('#1b2430'),blk=M('#111316');
+ u.position.y=h-.08;
+ box(u,3,.55,1.45,body,0,.62,0);box(u,1.75,.55,1.35,dark,.35,1.16,0);box(u,1.8,.08,1.4,body,.38,1.46,0);
+ [-.5,.4,1.2].forEach(px=>box(u,.09,.55,1.38,body,px,1.16,0));
+ [-.45,.45].forEach(z=>{box(u,.06,.16,.3,M('#fff6c8'),-1.51,.68,z);box(u,.06,.18,.25,M('#d0201c'),1.51,.68,z)});
+ if(custom){
+  if(cfg.lip)box(u,.3,.1,1.55,blk,-1.5,.32,0);
+  if(cfg.side)[-.75,.75].forEach(z=>box(u,1.5,.12,.1,blk,0,.36,z));
+  if(cfg.wing){[-.45,.45].forEach(z=>box(u,.08,.25,.08,blk,1.3,1.55,z));box(u,.4,.06,1.45,body,1.35,1.7,0)}
+ }
+ if(custom)addAero(u);
+ [-1,1].forEach(px=>[-.72,.72].forEach(z=>{
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.24,24).rotateX(Math.PI/2),blk);t.position.set(px,.32,z);g.add(t);
+  box(g,.3,.3,.26,M(custom?cfg.wc:'#999999'),px,.32,z).rotation.z=Math.PI/4;
+  if(custom&&cfg.fender)box(u,.8,.12,.2,blk,px,.7,z*1.06);
+ }));
+ return g;
+}
+function rebuild(){
+ if(car)scene.remove(car);car=makeCar(cfg.col,true);scene.add(car);
+ try{localStorage.setItem('engsim-car',JSON.stringify(cfg))}catch(q){}
+ document.querySelectorAll('#dr [data-k]').forEach(b=>b.setAttribute('aria-pressed',cfg[b.dataset.k]));
+}
+function init(){
+ if(R)return;
+ R=new THREE.WebGLRenderer({canvas:$('dr-c'),antialias:true});R.setPixelRatio(Math.min(1.5,devicePixelRatio));R.setClearColor(0x9cc4e8);
+ scene=new THREE.Scene();scene.fog=new THREE.Fog(0x9cc4e8,40,140);cam=new THREE.PerspectiveCamera(60,1,.1,200);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x556655,.9));const l=new THREE.DirectionalLight(0xffffff,.6);l.position.set(4,10,3);scene.add(l);
+ box(scene,200,.1,400,M('#5f7f4a'),0,-.12,-150);box(scene,11,.1,400,M('#45484e'),0,-.05,-150);
+ [-5.6,5.6].forEach(px=>box(scene,.15,.5,400,M('#d5d9de'),px,.5,-150));
+ for(let i=0;i<20;i++){const g=new THREE.Group();scene.add(g);[-1.75,1.75].forEach(px=>box(g,.14,.02,3,M('#ffffff'),px,.02,0));[-5.6,5.6].forEach(px=>box(g,.2,.8,.2,M('#888888'),px,.3,0));g.position.z=-i*8;dashes.push(g)}
+ for(let i=0;i<5;i++){const o=makeCar(['#2b5fb8','#b83b3b','#333333','#d9a520','#3b8f5a'][i],false);o.position.set([-3.5,0,3.5][i%3],0,-35-i*25);scene.add(o);traffic.push({o,v:18+i*2})}
+}
+const kmh=()=>[45,75,110,145,180].map(n=>n*Math.min(1.8,Math.max(1,Math.cbrt((e.sp?e.sp[1]:100)/64))));
+function drive(dt){
+ const lim=e.lim||8300,idle=e.idle||900,sp=kmh();
+ cut=false;const at=()=>v*3.6/sp[gear]*lim;
+ if(at()>lim*.93&&gear<4)gear++;else if(at()<lim*.45&&gear>0)gear--;
+ rpm=Math.min(lim,Math.max(idle+throttle*(gear?0:lim*.35),at()));
+ boost=e.tb?throttle:0;torque=tor(rpm)*throttle;
+ let a=Math.min(6,torque*rpm*Math.PI/30*.85/(750*Math.max(v,8)))-(v>0?.15+.0004*v*v:0)-br*8;
+ v=Math.max(0,Math.min(sp[4]/3.6,v+a*dt));
+}
+function frame(t){
+ if(!open)return;requestAnimationFrame(frame);
+ const dt=Math.min(.05,(t-last)/1000||0);last=t;
+ x=Math.max(-4.6,Math.min(4.6,x+(Rr-L)*dt*Math.min(6,v*.35)));car.position.x=x;hit-=dt;odo+=v*dt;
+ if(ed){v=0;car.position.x=0;const c=$('dr-c'),w=c.clientWidth,h=c.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const D=cam.aspect<1?9:5.5;cam.position.set(D*Math.sin(ay),2.4,D*Math.cos(ay));cam.lookAt(0,cam.aspect<1?0:.7,0);R.render(scene,cam);$('dr-hud').textContent='エアロ作成中：ドラッグで回転';return}
+ dashes.forEach(d=>{d.position.z+=v*dt;if(d.position.z>8)d.position.z-=160});
+ traffic.forEach(q=>{q.o.position.z+=(v-q.v)*dt;
+  if(q.o.position.z>15||q.o.position.z<-180){q.o.position.z=q.o.position.z>0?-130-Math.random()*40:10;q.o.position.x=[-3.5,0,3.5][Math.random()*3|0]}
+  if(hit<0&&Math.abs(q.o.position.z)<2.9&&Math.abs(q.o.position.x-x)<1.45){v*=.4;hit=1.2}});
+ const c=$('dr-c'),w=c.clientWidth,h=c.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+ cam.position.set(x*.7,2.6,6.5);cam.lookAt(x*.8,.8,-4);R.render(scene,cam);
+ $('dr-hud').textContent=startT>=0?'エンジン始動中…':`${Math.round(v*3.6)} km/h ｜ ${gear+1}速 ｜ ${Math.round(rpm)} rpm ｜ ${(odo/1000).toFixed(2)} km${hit>0?' ｜ 接触！':''}`;
+}
+$('dr-open').onclick=()=>{
+ audio();
+ if(e.jet){const b=$('types').children[E.findIndex(q=>q.n==='直4')];b.onclick()}
+ init();rebuild();open=true;$('dr').style.display='block';v=0;gear=0;if(!on)setOn(true);DRV=drive;requestAnimationFrame(frame);
+};
+$('dr-x').onclick=()=>{if(ed){aero(false);return}open=false;DRV=null;held=false;br=0;$('dr').style.display='none'};
+$('dr-cus').onclick=()=>{const q=$('dr-set').style;q.display=q.display==='flex'?'none':'flex'};
+const hold=(id,f)=>{const b=$(id);b.onpointerdown=q=>{b.setPointerCapture(q.pointerId);f(1)};b.onpointerup=b.onpointercancel=()=>f(0);b.oncontextmenu=q=>q.preventDefault()};
+hold('dr-ac',n=>held=!!n);hold('dr-br',n=>br=n);hold('dr-l',n=>L=n);hold('dr-r',n=>Rr=n);
+$('ae-s').innerHTML=AS.map(([k,n,a,b])=>`<label>${n}<input id="ae-${k}" type="range" min="${a}" max="${b}"></label>`).join('');
+AS.forEach(([k])=>$('ae-'+k).oninput=()=>{const q=cfg.aero[sel];if(q){q[k]=+$('ae-'+k).value;rebuild()}});
+$('dr-ae').onclick=()=>{cfg.aero=cfg.aero||[];sel=0;aero(true)};
+$('ae-ok').onclick=()=>aero(false);
+document.querySelectorAll('#dr [data-t]').forEach(b=>b.onclick=()=>{if(cfg.aero.length>=30)return;const t=b.dataset.t;cfg.aero.push({t,...NEW[t],a:0,c:$('ae-c').value,m:t==='tube'});sel=cfg.aero.length-1;rebuild();panel()});
+$('ae-next').onclick=()=>{if(cfg.aero.length){sel=(sel+1)%cfg.aero.length;rebuild();panel()}};
+$('ae-del').onclick=()=>{cfg.aero.splice(sel,1);sel=Math.max(0,sel-1);rebuild();panel()};
+$('ae-m').onclick=()=>{const q=cfg.aero[sel];if(q){q.m=!q.m;rebuild();panel()}};
+$('ae-c').onchange=()=>{const q=cfg.aero[sel];if(q){q.c=$('ae-c').value;rebuild()}};
+$('dr-c').onpointerdown=q=>{px=q.clientX;$('dr-c').setPointerCapture(q.pointerId)};
+$('dr-c').onpointermove=q=>{if(px!==null){ay-=(q.clientX-px)*.01;px=q.clientX}};
+$('dr-c').onpointerup=$('dr-c').onpointercancel=()=>px=null;
+$('dr-h').value=cfg.h;$('dr-col').value=cfg.col;$('dr-wc').value=cfg.wc;
+$('dr-h').oninput=()=>{cfg.h=+$('dr-h').value;rebuild()};
+$('dr-col').onchange=()=>{cfg.col=$('dr-col').value;rebuild()};$('dr-wc').onchange=()=>{cfg.wc=$('dr-wc').value;rebuild()};
+document.querySelectorAll('#dr [data-k]').forEach(b=>b.onclick=()=>{cfg[b.dataset.k]=!cfg[b.dataset.k];rebuild()});
+}
+</script>
+</body></html>
