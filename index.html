@@ -55,7 +55,7 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 <section><h1>ENGINE SIMULATOR <span style="color:var(--sub)">ver 3.0</span></h1>
 <details style="font-size:.8rem;color:var(--sub)"><summary style="min-height:32px;cursor:pointer">更新履歴</summary>
 <div class="card" style="max-height:40vh;overflow:auto;line-height:1.7">
-<b>ver 3.0（12/30）</b><br>大型アップデート：出力計算をカタログ値ベースのトルク曲線に変更／画面の調整／スペック表示を追加／MR2、トランザムを追加／エンジンエディターを追加／ボディエディターを追加／高速走行モードと車のカスタムを追加／エアロ作成を追加／ボディのテンプレート10種を追加／高速道路の景色とほかの車を高画質化／サービスエリアを追加<br>
+<b>ver 3.0（12/30）</b><br>大型アップデート：出力計算をカタログ値ベースのトルク曲線に変更／画面の調整／スペック表示を追加／MR2、トランザムを追加／エンジンエディターを追加／ボディエディターを追加／高速走行モードと車のカスタムを追加／エアロ作成を追加／ボディのテンプレート10種を追加／高速道路の景色とほかの車を高画質化／サービスエリアを追加／ガレージ背景・エンジン台・ギア操作・透視切替を追加／エンジン本体の作り込みとグラフィック向上<br>
 <b>ver 2.2（12/30）</b><br>リンカーン・コンチネンタル、軽自動車（ジムニー、ワゴンR）、ロシアのトラック（MAZ-537、KAMAZ-5320）を追加<br>
 <b>ver 2.1（12/30）</b><br>バージョン表示と更新履歴を追加<br>
 <b>ver 2.0（12/30）</b><br>エンジン音を作り直し／ダイナモ測定・チュートリアル・ページ送りを追加／LFA、ボクサー、ランエボ、400R、シルビア、ニンジャH2、アトラスなどを追加／レブで馬力が0になる表示を修正<br>
@@ -92,7 +92,7 @@ p{margin:0;font-size:.75rem;color:var(--sub);text-align:center}
 <section class="card"><button id="dr-open">高速道路を走る</button></section>
 <section class="card"><button id="be-open">ボディエディター（横画面専用）</button></section>
 <section class="card" id="dynocard"><button id="dyno">エンジンダイナモ測定</button><canvas id="graph" width="640" height="320" aria-label="トルクと馬力のグラフ"></canvas><p id="dyres">始動してから押してください</p></section>
-<div id="dock"><button id="ign" aria-pressed="false">エンジン始動</button><button id="gas">アクセル(長押し)</button></div>
+<div id="dock"><div id="gb"><button id="gb-dn" aria-label="シフトダウン">−</button><b id="gb-g">N</b><button id="gb-up" aria-label="シフトアップ">＋</button><span id="gb-v">0 km/h</span><button id="gb-br">ブレーキ</button><button id="gb-x" aria-pressed="true">透視</button></div><button id="ign" aria-pressed="false">エンジン始動</button><button id="gas">アクセル(長押し)</button></div>
 </main>
 <div id="tut" hidden role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:20;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px">
 <div class="card" style="max-width:340px;width:100%;display:grid;gap:12px;padding:20px"><p id="tutn"></p><b id="tutt" style="font-size:1.2rem;text-align:center"></b><p id="tutd" style="font-size:.95rem"></p><div class="row"><button id="tuts">スキップ</button><button id="tutx" aria-pressed="true">次へ</button></div></div></div>
@@ -423,7 +423,7 @@ cv.onpointerdown=v=>{cv.setPointerCapture(v.pointerId);drag=[v.clientX,v.clientY
 cv.onpointermove=v=>{if(!drag)return;yaw-=(v.clientX-drag[0])*.01;pitch=Math.max(-.3,Math.min(1.4,pitch+(v.clientY-drag[1])*.008));drag=[v.clientX,v.clientY]};
 cv.onpointerup=cv.onpointercancel=()=>drag=null;
 const mat=(c,o=1)=>new THREE.MeshStandardMaterial({color:c,metalness:.35,roughness:.45,transparent:o<1,opacity:o,depthWrite:o===1});
-function cyl(r,h,m,g,open){const x=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,28,1,!!open),m);g.add(x);return x}
+function cyl(r,h,m,g,open){const x=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,56,1,!!open),m);g.add(x);return x}
 function build(){
  if(model){scene.remove(model);model.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
  model=new THREE.Group();scene.add(model);built=e;parts=[];
@@ -1055,6 +1055,121 @@ $('dr-h').value=cfg.h;$('dr-col').value=cfg.col;$('dr-wc').value=cfg.wc;
 $('dr-h').oninput=()=>{cfg.h=+$('dr-h').value;rebuild()};
 $('dr-col').onchange=()=>{cfg.col=$('dr-col').value;rebuild()};$('dr-wc').onchange=()=>{cfg.wc=$('dr-wc').value;rebuild()};
 document.querySelectorAll('#dr [data-k]').forEach(b=>b.onclick=()=>{cfg[b.dataset.k]=!cfg[b.dataset.k];rebuild()});
+}
+</script>
+<style>
+#dock{flex-wrap:wrap;gap:8px}
+#gb{flex:0 0 100%;display:flex;gap:6px;align-items:center}
+#gb button{min-height:38px;min-width:0;touch-action:none}
+#gb b{min-width:1.6em;text-align:center;font-size:1.5rem;color:var(--go)}
+#gb span{min-width:5.5em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+</style>
+<script>
+{
+const $=i=>document.getElementById(i);
+let g=0,v=0,br=0,xray=true,stand,seen,mode,last=performance.now();
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,metalness:.45,roughness:.5,...o});
+const add=(p,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);p.add(o);return o};
+const box=(p,w,h,d,m,x,y,z)=>add(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
+const top=()=>[45,75,110,145,180].map(n=>n*Math.min(1.8,Math.max(1,Math.cbrt((e.sp?e.sp[1]:100)/64))));
+function bench(dt){
+ const lim=e.lim||8300,idle=e.idle||900,sp=top(),r=Math.max(idle,v*3.6/sp[g-1]*lim);
+ rpm+=(Math.min(lim,r)-rpm)*Math.min(1,dt*12);
+ cut=r>=lim;boost=e.tb?throttle:0;torque=cut?0:tor(rpm)*throttle;
+ const a=Math.min(6,torque*rpm*Math.PI/30*.85/(750*Math.max(v,8)))+(throttle<.05?-.8:0)-(v>0?.15+.0004*v*v:0)-br*9;
+ v=Math.max(0,Math.min(sp[g-1]/3.6,v+a*dt));
+}
+const shift=n=>{if(e.jet)return;g=Math.max(0,Math.min(5,n));DRV=g?bench:null;$('gb-g').textContent=g||'N'};
+$('gb-up').onclick=()=>shift(g+1);$('gb-dn').onclick=()=>shift(g-1);
+const b=$('gb-br');b.onpointerdown=q=>{b.setPointerCapture(q.pointerId);br=1};b.onpointerup=b.onpointercancel=()=>br=0;
+$('gb-x').onclick=()=>{xray=!xray;$('gb-x').setAttribute('aria-pressed',xray);mode=null};
+$('dr-open').addEventListener('click',()=>{g=0;$('gb-g').textContent='N'});
+function room(){
+ const c=document.createElement('canvas');c.width=1024;c.height=256;const q=c.getContext('2d');
+ q.fillStyle='#8d949b';q.fillRect(0,0,1024,256);q.fillStyle='#6d747c';for(let x=0;x<1024;x+=64)q.fillRect(x,0,3,256);
+ q.fillStyle='#2d3339';q.fillRect(0,190,1024,66);q.fillStyle='#e8b320';for(let x=0;x<1024;x+=48){q.beginPath();q.moveTo(x,190);q.lineTo(x+24,190);q.lineTo(x+8,214);q.lineTo(x-16,214);q.fill()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.repeat.x=3;
+ const r=new THREE.Group();add(r,new THREE.CylinderGeometry(22,22,11,40,1,true),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide}),0,4,0);
+ add(r,new THREE.CircleGeometry(22,40).rotateX(-Math.PI/2),M(0x5c6268,{metalness:.1,roughness:.9}),0,0,0);
+ [-3.2,3.2].forEach(z=>box(r,14,.01,.16,M(0xe8b320),0,.01,z));
+ return r;
+}
+let floor;
+function buildStand(){
+ if(stand){scene.remove(stand);stand.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
+ model.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(model);
+ const x0=bb.min.x,x1=bb.max.x,w=x1-x0,cx=(x0+x1)/2,y=bb.min.y-.12,fy=y-1.1,steel=M(0x1f4f82),dark=M(0x202428),pipe=M(0xc9b9a0,{metalness:.8,roughness:.3});
+ stand=new THREE.Group();scene.add(stand);
+ [-.75,.75].forEach(z=>{box(stand,w+.3,.14,.14,steel,cx,y,z);[x0,x1].forEach(x=>{box(stand,.14,1.1,.14,steel,x,y-.55,z);box(stand,.34,.06,.34,dark,x,fy+.03,z)})});
+ [x0,cx,x1].forEach(x=>box(stand,.14,.14,1.5,steel,x,y,0));
+ if(!e.jet){
+  add(stand,new THREE.CylinderGeometry(.55,.55,.18,32).rotateZ(Math.PI/2),M(0x4a5056),x1+.35,0,0);
+  box(stand,.18,1.5,1.7,dark,x0-.55,.35,0);for(let i=0;i<9;i++)box(stand,.2,.03,1.55,M(0x777f88),x0-.55,-.25+i*.15,0);
+  const path=new THREE.CatmullRomCurve3([[cx,.55,.7],[cx+.3,0,1.15],[x1,y+.25,1.15],[x1+1.3,y+.25,1]].map(a=>new THREE.Vector3(...a)));
+  add(stand,new THREE.TubeGeometry(path,32,.11,12),pipe,0,0,0);
+  add(stand,new THREE.CylinderGeometry(.22,.22,.9,20).rotateZ(Math.PI/2),M(0xaab0b6,{metalness:.9}),x1+1.6,y+.25,1);
+ }
+ if(!floor){floor=room();scene.add(floor)}floor.position.y=fy;
+}
+let pulleys=[],fancy=false;
+function rbox(p,w,h,d,m,x,y,z){
+ const r=Math.min(w,h,d)*.22,s=new THREE.Shape(),a=d/2-r,b=h/2-r;
+ s.absarc(a,b,r,0,Math.PI/2);s.absarc(-a,b,r,Math.PI/2,Math.PI);s.absarc(-a,-b,r,Math.PI,Math.PI*1.5);s.absarc(a,-b,r,Math.PI*1.5,Math.PI*2);
+ const geo=new THREE.ExtrudeGeometry(s,{depth:w-r,bevelEnabled:true,bevelSize:r*.3,bevelThickness:r/2,bevelSegments:4,curveSegments:10});
+ geo.translate(0,0,-(w-r)/2);geo.rotateY(Math.PI/2);return add(p,geo,m,x,y,z);
+}
+function addSkin(){
+ pulleys=[];if(e.jet||e.radial||e.ship||e.sf)return;
+ const alu=()=>M(0xc4c9cf,{metalness:.85,roughness:.32}),paint=()=>M(e.d?0x3d4a3a:e.hand?0x5a5f52:0xb3201a,{metalness:.5,roughness:.25}),black=()=>M(0x17191d,{metalness:.3,roughness:.55}),head=()=>M(0xd3a25a,{metalness:.8,roughness:.35});
+ const cover=o=>{o.userData.cover=true;o.material.transparent=true;return o};
+ const tube=(p,pts,r,m)=>add(p,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a=>new THREE.Vector3(...a))),32,r,16),m,0,0,0);
+ const bb=new THREE.Box3().setFromObject(model);
+ if(e.rot){
+  const x0=bb.min.x,x1=bb.max.x;[x0-.15,x1+.15].forEach(x=>cover(add(model,new THREE.CylinderGeometry(1.15,1.15,.2,64).rotateZ(Math.PI/2),alu(),x,.7,0)));
+  tube(model,[[x0,.9,-1.2],[0,1.7,-1.6],[x1,2.1,-1.2]],.2,alu());tube(model,[[x0,.3,1.2],[0,-.3,1.7],[x1+.6,-.4,1.4]],.18,head());
+  return;
+ }
+ const n=e.o.length,v=!!e.v,cols=v?n/2:n,L=cols*1.05+.15,front=-L/2-.22;
+ cover(rbox(model,L,.95,v?1.5:1.15,alu(),0,0,0));rbox(model,L*.85,.35,.9,black(),0,-.66,0);
+ (v?[e.v,-e.v]:[0]).forEach((tl,bank)=>{
+  const g=new THREE.Group();g.rotation.x=tl+(e.inv?Math.PI:0);model.add(g);const side=bank?-1:1,ex=v?side:1;
+  cover(rbox(g,L,1.0,v?.85:1.05,alu(),0,1.22,0));cover(rbox(g,L,.22,v?.95:1.15,head(),0,1.9,0));cover(rbox(g,L*.94,.34,v?.7:.82,paint(),0,2.18,0));
+  add(g,new THREE.CylinderGeometry(.13,.13,.1,32),black(),L*.28,2.4,0);
+  for(let i=0;i<cols;i++){const x=(i-(cols-1)/2)*1.05;
+   tube(g,[[x,1.75,ex*.45],[x+.08,1.7,ex*.95],[x+.35,1.0,ex*1.02],[L/2+.15,.55,ex*.9]],.095,M(0xb99a72,{metalness:.9,roughness:.28}));
+   if(!e.sc)tube(g,[[x,1.85,-ex*.45],[x,2.15,-ex*.75],[x,2.5,-ex*.55],[x,2.55,v?-ex*.25:-ex*.2]],.12,alu());
+  }
+  if(!e.sc)rbox(g,L*.9,.34,.42,black(),0,2.58,v?-ex*.18:-ex*.15);
+ });
+ [[0,0,.36],[.85,.55,.22],[.95,-.4,.18]].forEach(([y,z,r])=>{
+  const p=new THREE.Group();p.position.set(front,y,z);model.add(p);pulleys.push(p);
+  add(p,new THREE.CylinderGeometry(r,r,.16,48).rotateZ(Math.PI/2),black(),0,0,0);add(p,new THREE.CylinderGeometry(r*.35,r*.35,.22,24).rotateZ(Math.PI/2),alu(),0,0,0);
+  for(let k=0;k<3;k++)box(p,.18,r*1.5,.05,alu(),0,0,0).rotation.x=k*Math.PI/3;
+ });
+ tube(model,[[front,.36,-.05],[front,1.05,.5],[front,.9,.78],[front,-.3,.6],[front,-.58,-.35],[front,-.36,-.52],[front,.36,-.05]],.035,black());
+}
+function polish(){
+ if(!fancy){fancy=true;
+  const env=new THREE.Scene();add(env,new THREE.BoxGeometry(20,12,20),new THREE.MeshBasicMaterial({color:0x50565e,side:THREE.BackSide}),0,0,0);
+  [[0,5.8,0,12,.1,4,0xffffff],[-9.8,1,0,.1,5,10,0xbfd8ff],[9.8,0,3,.1,3,8,0xffe2b8],[0,1,-9.8,12,4,.1,0x9aa4b0]].forEach(([x,y,z,w,h,d,c])=>box(env,w,h,d,new THREE.MeshBasicMaterial({color:c}),x,y,z));
+  const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(env,.04).texture;pm.dispose();
+  R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+  const sun=new THREE.DirectionalLight(0xffffff,.35);sun.position.set(2,8,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;
+  Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(sun);
+ }
+ [model,stand,floor].forEach(root=>root.traverse(o=>{if(!o.isMesh)return;o.receiveShadow=true;o.castShadow=root!==floor&&!o.material.transparent;if(root!==floor&&o.material.isMeshStandardMaterial&&!o.material.transparent){o.material.metalness=Math.max(o.material.metalness,.7);o.material.roughness=Math.min(o.material.roughness,.38)}o.material.needsUpdate=true}));
+}
+(function tick(t){
+ requestAnimationFrame(tick);const dt=Math.min(.05,(t-last)/1000||0);last=t;
+ if(e.jet&&g){g=0;$('gb-g').textContent='N'}
+ if(!g){v=Math.max(0,v-(1+br*8)*dt);if(DRV===bench)DRV=null}
+ $('gb-v').textContent=Math.round(v*3.6)+' km/h';$('gb').style.display=e.jet?'none':'';
+ if(!R||!model)return;
+ if(seen!==model){seen=model;mode=null;addSkin();buildStand();polish()}
+ pulleys.forEach(p=>p.rotation.x=view*Math.PI/360);
+ if(mode!==xray)model.traverse(o=>{if(o.userData.cover){o.material.opacity=xray?.13:1;o.material.depthWrite=!xray;o.castShadow=!xray;o.material.needsUpdate=true}});
+ if(mode!==xray){mode=xray;model.traverse(o=>{if(o.geometry&&o.geometry.parameters&&o.geometry.parameters.openEnded&&o.material.transparent){if(o.userData.a===undefined)o.userData.a=o.material.opacity;o.material.opacity=xray?o.userData.a:1;o.material.depthWrite=!xray;o.material.needsUpdate=true}})}
+})(last);
 }
 </script>
 </body></html>
